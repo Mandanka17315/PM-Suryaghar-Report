@@ -1,0 +1,1088 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PMSGY Solar Report Generator</title>
+<script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js"></script>
+<style>
+:root{
+  --ink:#1b2430; --muted:#5d6b7a; --line:#c9d3de; --bg:#eef2f6; --card:#fff;
+  --hdr:#1f4e79; --hdr2:#2e75b6; --sub:#ddebf7; --tot:#fff2cc; --gt:#f8cbad; --acc:#c55a11;
+}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Segoe UI",Calibri,Arial,sans-serif;color:var(--ink);background:var(--bg);font-size:14px}
+header{background:var(--hdr);color:#fff;padding:14px 20px;display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+header h1{font-size:19px;margin:0;font-weight:600}
+header .by{font-size:12px;opacity:.8}
+main{padding:16px 20px;max-width:1500px;margin:0 auto}
+.card{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:14px 16px;margin-bottom:14px}
+#drop{border:2px dashed var(--hdr2);border-radius:6px;padding:22px;text-align:center;cursor:pointer;background:#f7fbff}
+#drop.over{background:#e3f0fc}
+#drop b{color:var(--hdr)}
+.row{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-end}
+.fld label{display:block;font-size:12px;color:var(--muted);margin-bottom:3px}
+.fld input{padding:6px 8px;border:1px solid var(--line);border-radius:4px;font:inherit}
+button{font:inherit;padding:7px 14px;border-radius:4px;border:1px solid var(--hdr2);background:var(--hdr2);color:#fff;cursor:pointer}
+button.ghost{background:#fff;color:var(--hdr2)}
+button:disabled{opacity:.5;cursor:default}
+#status{font-size:13px;color:var(--muted);margin-top:8px}
+#status.ok{color:#2e7d32}#status.err{color:#c62828}
+.tabs{display:flex;gap:4px;flex-wrap:wrap;border-bottom:2px solid var(--hdr);margin-bottom:0}
+.tab{padding:8px 14px;background:#dfe7ef;border:1px solid var(--line);border-bottom:none;border-radius:5px 5px 0 0;cursor:pointer;font-weight:600;color:var(--hdr)}
+.tab.on{background:var(--hdr);color:#fff;border-color:var(--hdr)}
+.subtabs{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0}
+.st{padding:5px 12px;border:1px solid var(--hdr2);border-radius:14px;cursor:pointer;color:var(--hdr2);background:#fff;font-size:13px}
+.st.on{background:var(--hdr2);color:#fff}
+.panel{display:none}.panel.on{display:block}
+.sec{display:none}.sec.on{display:block}
+.toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0}
+.wrap{overflow:auto;max-width:100%}
+table.rpt{border-collapse:collapse;font-size:13px;margin-bottom:10px;background:#fff}
+table.rpt th,table.rpt td{border:1px solid #8ea9c1;padding:4px 8px;white-space:nowrap}
+table.rpt thead th{background:var(--sub);color:var(--ink);font-weight:700;text-align:center}
+table.rpt th.title{background:var(--hdr);color:#fff;font-size:15px;padding:7px}
+table.rpt td.n{text-align:right;min-width:44px}
+table.rpt td.c{text-align:center}
+table.rpt tr.tot td{background:var(--tot);font-weight:700}
+table.rpt tr.gt td{background:var(--gt);font-weight:700}
+table.rpt td.lbl{font-weight:600}
+table.rpt th.wh{white-space:normal;max-width:130px}
+table.rpt td.dg,table.rpt th.dg{background:#E2EFDA}
+table.rpt td.dy,table.rpt th.dy{background:#FFF2CC}
+table.rpt td.do,table.rpt th.do{background:#F8CBAD}
+table.rpt td.b{font-weight:700}
+table.rpt tr.dt td{background:#DDEBF7;font-weight:700}
+table.rpt tr.cr td{font-weight:700}
+table.rpt td.k{cursor:pointer;color:#0b5394}
+table.rpt td.k:hover{background:#e3f0fc;text-decoration:underline}
+table.flt{border-collapse:collapse;font-size:13px;margin-bottom:8px}
+table.flt td{border:1px solid #8ea9c1;padding:3px 8px}
+table.flt td:first-child{font-weight:700;background:#f2f2f2}
+.note{font-size:12px;color:var(--muted);margin:4px 0 10px;line-height:1.5}
+.warn{font-size:13px;color:#8a4b00;background:#fff4e0;border:1px solid #f0c27a;padding:6px 10px;border-radius:4px;margin:6px 0}
+.hide{display:none!important}
+#modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:flex-start;justify-content:center;padding:30px 12px;z-index:9}
+#modal.on{display:flex}
+#modal .box{background:#fff;border-radius:6px;max-width:1300px;width:100%;max-height:90vh;display:flex;flex-direction:column}
+#modal .mh{display:flex;justify-content:space-between;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line);gap:8px;flex-wrap:wrap}
+#modal .mb{overflow:auto;padding:10px 14px}
+.search{padding:6px 8px;border:1px solid var(--line);border-radius:4px;min-width:260px;font:inherit}
+body:not(.loaded) .needcsv{display:none!important}
+body.loaded .nocsv{display:none}
+.nocsv{padding:30px;text-align:center;color:var(--muted);background:#fff;border:1px solid var(--line);border-top:none}
+.dcard{background:#fff;border:1px solid var(--line);border-radius:6px;padding:14px 16px;margin:12px 0}
+.dcard h3{margin:0 0 10px;font-size:15px;color:var(--hdr)}
+.dgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px}
+.dgrid .fld input{width:100%}
+.sugg{font-size:12px;color:var(--muted);margin-top:3px}
+textarea.msg{width:100%;min-height:120px;font:14px Consolas,monospace;padding:8px;border:1px solid var(--line);border-radius:4px}
+pre.gas{background:#f6f8fa;border:1px solid var(--line);padding:10px;max-height:300px;overflow:auto;font-size:12px}
+td.pos{color:#2e7d32;font-weight:700} td.neg{color:#c00000;font-weight:700}
+#drConn.ok{color:#2e7d32} #drConn.err{color:#c62828}
+@media print{
+  #pDaily .dcard.noprint{display:none!important}
+  header,.card.ctl,.tabs,.subtabs,.toolbar,.note,.warn,.noprint,#modal{display:none!important}
+  body{background:#fff} main{padding:0}
+  .sec:not(.on),.panel:not(.on){display:none!important}
+  .wrap{overflow:visible}
+  table.rpt td.k{color:inherit}
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>PM Surya Ghar – Solar Pendency &amp; MIS Report Generator</h1>
+  <span class="by">Baroda O&amp;M Circle · by A H Mandanka</span>
+</header>
+<main>
+  <div class="card ctl">
+    <div id="drop">
+      <b>Click or drop the "applications_status_master_report_*.csv" here</b><br>
+      <span class="note">File is processed only inside this browser — nothing is uploaded anywhere.</span>
+      <input type="file" id="file" accept=".csv,text/csv" class="hide">
+    </div>
+    <div id="status">No file loaded.</div>
+    <div class="toolbar needcsv" id="pdfBar">
+      <button onclick="pdfDownload()">📄 All reports – one PDF</button>
+      <span class="note" id="pdfMsg"></span>
+    </div>
+  </div>
+
+  <div class="card ctl">
+    <div class="row">
+      <div class="fld"><label>Report date (for "Pending from Nos of Days")</label><input type="date" id="dReport"></div>
+      <div class="fld"><label>Vendor-selection report: application submitted on/before</label><input type="date" id="dAppUpto"></div>
+      <div class="fld"><label>Vendor selected from</label><input type="date" id="dVsFrom"></div>
+      <div class="fld"><label>Vendor selected to</label><input type="date" id="dVsTo"></div>
+      <div class="fld"><label>Inspection approved from</label><input type="date" id="dIaFrom"></div>
+      <div class="fld"><label>Inspection approved to</label><input type="date" id="dIaTo"></div>
+      <div class="fld"><label>Registered from</label><input type="date" id="dRgFrom"></div>
+      <div class="fld"><label>Registered to</label><input type="date" id="dRgTo"></div>
+      <div class="fld"><label>PV capacity up to (kW)</label><input type="number" id="capMax" step="0.01" value="2.18" style="width:90px"></div>
+      <button id="btnRun" disabled>Regenerate</button>
+    </div>
+    <div class="note">Dates are filled automatically from the CSV file name (e.g. …_12112026_18_44.csv → 12-11-2026). Change them and press Regenerate if needed.</div>
+  </div>
+
+  <div id="out">
+    <div class="tabs">
+      <div class="tab on" data-p="pBOM">BOM Solar Pendency</div>
+      <div class="tab" data-p="pMIS">MIS Summary</div>
+      <div class="tab" data-p="pStat">Status Report</div>
+      <div class="tab" data-p="pRegT">Registration</div>
+      <div class="tab" data-p="pDaily">Daily Reporting</div>
+    </div>
+
+    <!-- ===== BOM ===== -->
+    <div class="panel on" id="pBOM">
+      <div class="subtabs">
+        <div class="st on" data-s="sSummary">Summary</div>
+        <div class="st" data-s="sInsp">Inspection Pending</div>
+      </div>
+      <div class="toolbar">
+        <button onclick="exportBOM()">⬇ Download BOM Solar Pendency (.xlsx)</button>
+        <button class="ghost" onclick="window.print()">🖨 Print current sheet</button>
+      </div>
+      <div class="sec on" id="sSummary"></div>
+      <div class="sec" id="sInsp"></div>
+    </div>
+
+    <!-- ===== MIS ===== -->
+    <div class="panel" id="pRegT">
+      <div class="subtabs">
+        <div class="st on" data-s="sRegW">Registration</div>
+        <div class="st" data-s="sNewW">New App ≤ 2.18 kW</div>
+      </div>
+      <div class="sec on" id="sRegW">
+        <div class="toolbar">
+          <button onclick="exportRegT()">⬇ Download Registration (.xlsx)</button>
+          <button class="ghost" onclick="window.print()">🖨 Print</button>
+          <span class="note">Dates and PV capacity limit for this sheet are in the boxes at the top ("Registered from / to", "PV capacity up to").</span>
+        </div>
+        <div id="sReg"></div>
+      </div>
+      <div class="sec" id="sNewW">
+        <div class="toolbar">
+          <div class="fld"><label>Submitted from</label><input type="date" id="naFrom" onchange="buildNewApp()"></div>
+          <div class="fld"><label>Submitted to</label><input type="date" id="naTo" onchange="buildNewApp()"></div>
+          <button class="ghost" onclick="naQuick(1)">Yesterday</button>
+          <button class="ghost" onclick="naQuick(0)">Report date</button>
+          <button class="ghost" onclick="naQuick(2)">This month</button>
+          <button onclick="exportNewApp()">⬇ Download (.xlsx)</button>
+          <button class="ghost" onclick="window.print()">🖨 Print</button>
+        </div>
+        <div id="sNew"></div>
+      </div>
+    </div>
+
+    <div class="panel" id="pDaily">
+      <div class="dcard noprint">
+        <h3>1. Today's report (assumed figures)</h3>
+        <div class="dgrid">
+          <div class="fld"><label>Report date</label><input type="date" id="drDate" onchange="drLoadForm()"></div>
+          <div class="fld"><label>(1) Nos of RTS Commissioned (i.e. inspection Approved)</label><input type="number" min="0" id="drComm" oninput="drMsg()"><div class="sugg" id="sgComm"></div></div>
+          <div class="fld"><label>(2) Nos of Vendors selected</label><input type="number" min="0" id="drVend" oninput="drMsg()"><div class="sugg" id="sgVend"></div></div>
+          <div class="fld"><label>(3) Nos of new application rec'd upto 2.18 KW</label><input type="number" min="0" id="drApp" oninput="drMsg()"><div class="sugg" id="sgApp"></div></div>
+        </div>
+        <div class="fld" style="margin-top:10px"><label>Remarks (optional, not in message)</label><input id="drRem" style="width:100%"></div>
+        <div class="fld" style="margin-top:10px"><label>Message</label><textarea class="msg" id="drMsgBox" readonly></textarea></div>
+        <div class="toolbar">
+          <button onclick="drSaveReported(true)">💾 Save &amp; copy message</button>
+          <button class="ghost" onclick="drWhatsApp()">Share on WhatsApp</button>
+          <span id="drSaveMsg" class="note"></span>
+        </div>
+      </div>
+
+      <div class="dcard">
+        <h3 class="noprint">2. Reported vs Actual</h3>
+        <div class="toolbar">
+          <div class="fld"><label>From</label><input type="date" id="drFrom" onchange="drTable()"></div>
+          <div class="fld"><label>To</label><input type="date" id="drTo" onchange="drTable()"></div>
+          <button class="ghost" onclick="drRefresh()">⟳ Refresh from sheet</button>
+          <button class="ghost" onclick="drExport()">⬇ Excel</button>
+          <button class="ghost" onclick="window.print()">🖨 Print</button>
+        </div>
+        <div id="drCmp"></div>
+      </div>
+
+      <div class="dcard noprint">
+        <h3>3. Where the data is stored</h3>
+        <div class="row">
+          <div class="fld" style="flex:1;min-width:300px"><label>Google Apps Script Web App URL (built in – change only if you redeploy to a new URL; blank = built-in URL)</label><input id="drUrl" style="width:100%" placeholder="https://script.google.com/macros/s/…/exec"></div>
+          <button onclick="drSetUrl()">Save &amp; connect</button>
+        </div>
+        <div id="drConn" class="note"></div>
+        <div class="toolbar">
+          <button class="ghost" onclick="drBackup()">⬇ Backup (JSON)</button>
+          <button class="ghost" onclick="$('drRestoreF').click()">⬆ Restore backup</button>
+          <input type="file" id="drRestoreF" accept=".json" class="hide" onchange="drRestore(this)">
+          <button class="ghost" onclick="drPushAll()">⬆ Upload all local records to sheet</button>
+        </div>
+        <details><summary style="cursor:pointer;color:var(--hdr2)">How to set up the Google Sheet (one time, ~5 minutes)</summary>
+          <ol style="line-height:1.7">
+            <li>Create a new Google Sheet (e.g. "PMSGY Daily Report BOMC").</li>
+            <li>Open <b>Extensions › Apps Script</b>, delete the sample code and paste the code below. Save.</li>
+            <li>Click <b>Deploy › New deployment</b> → type <b>Web app</b> → Execute as <b>Me</b>, Who has access <b>Anyone</b> → Deploy → Authorise.</li>
+            <li>Copy the <b>Web app URL</b> (ends with /exec), paste it in the box above and click <b>Save &amp; connect</b>.</li>
+            <li>Open the same HTML on any other computer and paste the same URL — all will share one record.</li>
+          </ol>
+          <button class="ghost" onclick="navigator.clipboard.writeText($('gasCode').textContent).then(()=>alert('Apps Script code copied'))">Copy Apps Script code</button>
+          <pre class="gas" id="gasCodeView"></pre>
+        </details>
+      </div>
+    </div>
+
+    <div class="panel" id="pStat">
+      <div class="toolbar" style="margin-top:12px">
+        <button onclick="exportStatus()">⬇ Download Status Report (.xlsx)</button>
+        <button class="ghost" onclick="window.print()">🖨 Print</button>
+      </div>
+      <div class="sec on" id="sStat"></div>
+    </div>
+
+    <div class="panel" id="pMIS">
+      <div class="subtabs">
+        <div class="st on" data-s="sRWA">RWA</div>
+        <div class="st" data-s="sReturn">Return</div>
+        <div class="st" data-s="sInst">Installation</div>
+        <div class="st" data-s="sInstSt">Installation Status</div>
+        <div class="st" data-s="sVendor">Vendor Wise</div>
+        <div class="st" data-s="sVsel">Sheet1 (Vendor Selected)</div>
+        <div class="st" data-s="sInspAp">Inspection Approved</div>
+        <div class="st" data-s="sAge">Vendor Ageing</div>
+      </div>
+      <div class="toolbar">
+        <button onclick="exportMIS()">⬇ Download MIS Summary (.xlsx)</button>
+        <button class="ghost" onclick="window.print()">🖨 Print current sheet</button>
+      </div>
+      <div class="sec on" id="sRWA"></div>
+      <div class="sec" id="sReturn"></div>
+      <div class="sec" id="sInst"></div>
+      <div class="sec" id="sInstSt"></div>
+      <div class="sec" id="sVendor"></div>
+      <div class="sec" id="sVsel"></div>
+      <div class="sec" id="sInspAp"></div>
+      <div class="sec" id="sAge"></div>
+    </div>
+  </div>
+</main>
+
+<div id="modal"><div class="box">
+  <div class="mh"><b id="mTitle"></b>
+    <span><button class="ghost" onclick="exportModal()">⬇ Excel</button> <button onclick="closeModal()">Close</button></span>
+  </div>
+  <div class="mb" id="mBody"></div>
+</div></div>
+
+<script>
+/* ================= CONFIG (edit here if structure changes) ================= */
+// BOM Summary layout: order and names exactly as in BOM_Solar_Pendency_Report.xlsx
+const BOM_GROUPS = [
+  {total:'Jambuva Division', subs:['JAMBUVA','KHATAMBA','MOBHA','KARJAN 1','KARJAN 2','PADRA 1','PADRA 2']},
+  {total:'Baroda Division',  subs:['Chhani','Vemali','Desar','Koyli','Manjusar','Nandesari','Savli','Waghodia'], excludeFromTotal:'Vemali'},
+  {total:'Dabhoi Division',  subs:['Chandod','Dabhoi Rural','Dabhoi Town','Kosindra','Sankheda','shinor']},
+  {total:'Bodeli Division',  subs:['BODELI','CHHOTAUDEPUR','KAWANT','NASWADI','PAVIJETPUR','TEJGADH']}
+];
+const VS_APP_CUTOFF='2026-10-28';   // Vendor-selection report: application submitted on/before (fixed)
+const VEMALI_PREFIX = ['2101','2110'];      // consumer no. (without leading zero) starting with these → Vemali
+const BOM_DAY_COLS = [0,1,2,3,4,5,6,7,8,9];
+const MIS_PENDING_STAGES = ['Feasibility','Inspection','Installation','Upload Agreement','Vendor Selection']; // RWA columns
+const INST_STAGES = ['Installation','Upload Agreement'];   // filter used in Installation / Installation Status / Vendor Wise
+
+/* ================= STATE ================= */
+let HEAD=[], ROWS=[], C={}, FILE_NAME='', REG=[], MODAL_LIST=null, MODAL_TITLE='';
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const norm=s=>String(s||'').replace(/\s+/g,' ').trim().toLowerCase();
+const cmp=(a,b)=>a.localeCompare(b,'en',{sensitivity:'base',numeric:true});
+const MON=['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
+const MONC=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+
+/* ================= CSV ================= */
+function parseCSV(t){
+  const rows=[]; let row=[]; let i=0; const n=t.length;
+  if(t.charCodeAt(0)===0xFEFF) i=1;
+  while(i<n){
+    let c=t.charCodeAt(i), s;
+    if(c===34){
+      let j=i+1; s='';
+      for(;;){
+        const k=t.indexOf('"',j);
+        if(k<0){s+=t.slice(j);i=n;break;}
+        if(t.charCodeAt(k+1)===34){s+=t.slice(j,k+1);j=k+2;continue;}
+        s+=t.slice(j,k); i=k+1; break;
+      }
+      while(i<n){c=t.charCodeAt(i); if(c===44||c===10||c===13)break; s+=t[i]; i++;}
+    }else{
+      let k=i;
+      while(k<n){c=t.charCodeAt(k); if(c===44||c===10||c===13)break; k++;}
+      s=t.slice(i,k); i=k;
+    }
+    row.push(s);
+    if(i>=n) break;
+    c=t.charCodeAt(i);
+    if(c===44){ i++; if(i>=n) row.push(''); }
+    else { i += (c===13 && t.charCodeAt(i+1)===10) ? 2 : 1; rows.push(row); row=[]; }
+  }
+  if(row.length && !(row.length===1 && row[0]==='')) rows.push(row);
+  return rows;
+}
+
+/* ================= DATES ================= */
+// returns day-number (days since 1970-01-01, UTC) or null
+function pd(s){
+  s=String(s||'').trim(); if(!s) return null; let m;
+  if((m=s.match(/^(\d{1,2})[-\/ ]([A-Za-z]{3})[A-Za-z]*[-\/ ](\d{2,4})/))){
+    const mo=MON.indexOf(m[2].toUpperCase()); if(mo<0) return null;
+    let y=+m[3]; if(y<100) y+=2000; return Date.UTC(y,mo,+m[1])/864e5;
+  }
+  if((m=s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/))) return Date.UTC(+m[1],+m[2]-1,+m[3])/864e5;
+  if((m=s.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})/))) return Date.UTC(+m[3],+m[2]-1,+m[1])/864e5;
+  return null;
+}
+const dn2iso=d=>new Date(d*864e5).toISOString().slice(0,10);
+const iso2dn=s=>s?Date.UTC(+s.slice(0,4),+s.slice(5,7)-1,+s.slice(8,10))/864e5:null;
+function fmtD(d){ if(d==null) return ''; const x=new Date(d*864e5); return String(x.getUTCDate()).padStart(2,'0')+'-'+String(x.getUTCMonth()+1).padStart(2,'0')+'-'+x.getUTCFullYear(); }
+function todayDn(){ const t=new Date(); return Date.UTC(t.getFullYear(),t.getMonth(),t.getDate())/864e5; }
+
+/* ================= LOAD ================= */
+const drop=$('drop');
+drop.onclick=()=>$('file').click();
+drop.ondragover=e=>{e.preventDefault();drop.classList.add('over')};
+drop.ondragleave=()=>drop.classList.remove('over');
+drop.ondrop=e=>{e.preventDefault();drop.classList.remove('over'); if(e.dataTransfer.files[0]) loadFile(e.dataTransfer.files[0]);};
+$('file').onchange=e=>{ if(e.target.files[0]) loadFile(e.target.files[0]); e.target.value=''; };
+$('btnRun').onclick=()=>runAll();
+
+function setStatus(msg,cls){ const s=$('status'); s.textContent=msg; s.className=cls||''; }
+
+function loadFile(f){
+  FILE_NAME=f.name; setStatus('Reading '+f.name+' …');
+  const r=new FileReader();
+  r.onload=()=>{ setTimeout(()=>{ try{ ingest(r.result); }catch(err){ console.error(err); setStatus('Error: '+err.message,'err'); } },20); };
+  r.onerror=()=>setStatus('Could not read file','err');
+  r.readAsText(f);
+}
+
+function ingest(text){
+  const all=parseCSV(text);
+  if(all.length<2) throw new Error('CSV looks empty.');
+  HEAD=all[0];
+  C={}; HEAD.forEach((h,i)=>{ const k=norm(h); if(!(k in C)) C[k]=i; });
+  const need=['Application Number','Current Stage','Sub-Division Name','Division Name','Installation Status','Consumer Category','Consumer Number'];
+  const miss=need.filter(x=>!(norm(x) in C));
+  if(miss.length) throw new Error('Column(s) not found: '+miss.join(', ')+'. Is this the "applications status master report" CSV?');
+  const iSl=C[norm('Sl.No')];
+  ROWS=all.slice(1).filter(r=>r.length>5 && (iSl==null || /^\d+$/.test(String(r[iSl]).trim())));   // drops the "Logic/Value" description row
+  // default dates from file name …_DDMMYYYY_HH_MM.csv
+  let rep=todayDn(); const m=FILE_NAME.match(/_(\d{2})(\d{2})(\d{4})_\d{1,2}_\d{1,2}/);
+  if(m) rep=Date.UTC(+m[3],+m[2]-1,+m[1])/864e5;
+  const rd=new Date(rep*864e5), y=rd.getUTCFullYear(), mo=rd.getUTCMonth();
+  $('dReport').value=dn2iso(rep);
+  $('dAppUpto').value=VS_APP_CUTOFF;
+  $('dVsFrom').value=dn2iso(Date.UTC(y,mo,1)/864e5);
+  $('dVsTo').value=dn2iso(Date.UTC(y,mo+1,0)/864e5);
+  $('dIaFrom').value=dn2iso(Date.UTC(y,mo,1)/864e5);
+  $('dIaTo').value=dn2iso(rep);
+  $('dRgFrom').value=dn2iso(Date.UTC(y,mo,1)/864e5);
+  $('dRgTo').value=dn2iso(rep);
+  $('btnRun').disabled=false;
+  runAll();
+  setStatus(`Loaded ${FILE_NAME} — ${ROWS.length.toLocaleString('en-IN')} applications, ${HEAD.length} columns.`,'ok');
+}
+
+/* ================= HELPERS ================= */
+const g=(r,name)=>{ const i=C[norm(name)]; return i==null?'':String(r[i]??'').trim(); };
+const gRaw=(r,name)=>{ const i=C[norm(name)]; return i==null?'':String(r[i]??''); };
+const consNo=r=>g(r,'Consumer Number').replace(/^'+/,'');
+const reg=list=>{ REG.push(list); return REG.length-1; };
+const cell=(list,cls='n')=>list&&list.length?`<td class="${cls} k" data-r="${reg(list)}">${list.length}</td>`:`<td class="${cls}"></td>`;
+const cellZ=(list,cls='n')=>`<td class="${cls}${list.length?' k':''}"${list.length?` data-r="${reg(list)}"`:''}>${list.length}</td>`;
+function fltTable(pairs){ return `<table class="flt xt">${pairs.map(p=>`<tr><td>${esc(p[0])}</td><td>${esc(p[1])}</td></tr>`).join('')}</table>`; }
+
+/* Pivot: rows = Division › Sub-Division, optional column field */
+function pivotDivSub(recs, colFn, opts={}){
+  const tree=new Map(), cols=new Set();
+  for(const r of recs){
+    const d=g(r,'Division Name')||'(blank)', s=g(r,'Sub-Division Name')||'(blank)';
+    if(!tree.has(d)) tree.set(d,new Map());
+    const sm=tree.get(d); if(!sm.has(s)) sm.set(s,[]); sm.get(s).push(r);
+    if(colFn) cols.add(colFn(r));
+  }
+  let colList=[...cols].sort((a,b)=>a==='(blank)'?1:b==='(blank)'?-1:cmp(a,b));
+  if(opts.colOrder) colList=opts.colOrder.filter(c=>cols.has(c)).concat(colList.filter(c=>!opts.colOrder.includes(c)));
+  const byCol=(list,c)=>list.filter(r=>colFn(r)===c);
+  let h='<table class="rpt xt"><thead>';
+  if(colFn){
+    h+=`<tr><th>${esc(opts.valueName)}</th><th></th><th colspan="${colList.length+1}">${esc(opts.colName)}</th></tr>`;
+    h+=`<tr><th>Division Name</th><th>Sub-Division Name</th>${colList.map(c=>`<th class="wh">${esc(c)}</th>`).join('')}<th>Grand Total</th></tr>`;
+  } else {
+    h+=`<tr><th>Division Name</th><th>Sub-Division Name</th><th>${esc(opts.valueName)}</th></tr>`;
+  }
+  h+='</thead><tbody>';
+  const divs=[...tree.keys()].sort(cmp);
+  for(const d of divs){
+    const sm=tree.get(d), subs=[...sm.keys()].sort(cmp), all=[];
+    subs.forEach((s,i)=>{
+      const list=sm.get(s); all.push(...list);
+      h+=`<tr>${i===0?`<td class="lbl" rowspan="${subs.length}">${esc(d)}</td>`:''}<td>${esc(s)}</td>`;
+      if(colFn) colList.forEach(c=>h+=cell(byCol(list,c)));
+      h+=cell(list)+'</tr>';
+    });
+    h+=`<tr class="tot"><td colspan="2">${esc(d)} Total</td>`;
+    if(colFn) colList.forEach(c=>h+=cell(byCol(all,c)));
+    h+=cell(all)+'</tr>';
+  }
+  h+=`<tr class="gt"><td colspan="2">Grand Total</td>`;
+  if(colFn) colList.forEach(c=>h+=cell(byCol(recs,c)));
+  h+=cell(recs)+'</tr></tbody></table>';
+  return h;
+}
+
+/* ================= REPORTS ================= */
+function runAll(){
+  REG=[];
+  buildBOM(); buildRWA(); buildReturn(); buildInst(); buildInstSt(); buildVendor(); buildVsel(); buildInspAp(); buildReg(); buildAge(); buildStatus(); naInit();
+  document.body.classList.add('loaded'); drAfterCsv();
+}
+
+/* ---- BOM: Inspection pending ---- */
+function inspDate(r){ return pd(g(r,'Consumer Action Date')) ?? pd(g(r,'Last Action Date')) ?? pd(g(r,'Date Latest of Installation by Vendor')) ?? pd(g(r,'Initial Date of Installation by Vendor')); }
+function subDiv2(r){ const c=consNo(r).replace(/^0+/,''); return VEMALI_PREFIX.some(p=>c.startsWith(p)) ? 'Vemali' : g(r,'Sub-Division Name'); }
+function slab(k){ return k<=2?'0 to 2 Days':k<=5?'3 to 5 Days':k<=7?'6 to 7 Days':k<=10?'8 to 10 Days':k<=15?'10 to 15 Days':'More than 15 Days'; }
+
+function buildBOM(){
+  const rep=iso2dn($('dReport').value)??todayDn();
+  const recs=ROWS.filter(r=>norm(g(r,'Current Stage'))==='inspection' && norm(g(r,'Sub Status of Current Stage'))==='pending')
+    .map(r=>{ const d=inspDate(r); const days=d==null?null:Math.max(0,rep-d); return {r,d,days,sd2:subDiv2(r)}; });
+  recs.sort((a,b)=>(b.days??-1)-(a.days??-1) || cmp(a.sd2,b.sd2));
+  const by=new Map(); recs.forEach(x=>{ const k=norm(x.sd2); if(!by.has(k)) by.set(k,[]); by.get(k).push(x); });
+  const known=new Set(BOM_GROUPS.flatMap(gr=>gr.subs.map(norm)));
+  const unmatched=recs.filter(x=>!known.has(norm(x.sd2)));
+
+  const dc=d=>d<=3?'dg':d<=6?'dy':'do';
+  const rowCells=list=>BOM_DAY_COLS.map(dd=>cell(list.filter(x=>x.days===dd).map(x=>x.r),'n b '+dc(dd))).join('')+cell(list.map(x=>x.r),'n b');
+  let h=`<div class="wrap"><table class="rpt xt"><thead>
+    <tr><th class="title" colspan="${BOM_DAY_COLS.length+2}">Inspection Pending Application- PMSGY &nbsp;(as on ${fmtD(rep)})</th></tr>
+    <tr><th rowspan="2">Name of Sub Division</th><th colspan="${BOM_DAY_COLS.length+1}">Pending From Nos of Days</th></tr>
+    <tr>${BOM_DAY_COLS.map(d=>`<th class="${dc(d)}">${d}</th>`).join('')}<th>Grand Total</th></tr></thead><tbody>`;
+  let circle=[], vemali=[];
+  for(const gr of BOM_GROUPS){
+    let tot=[];
+    for(const s of gr.subs){
+      const list=by.get(norm(s))||[];
+      h+=`<tr><td>${esc(s)}</td>${rowCells(list)}</tr>`;
+      if(gr.excludeFromTotal && norm(gr.excludeFromTotal)===norm(s)) vemali=list; else tot=tot.concat(list);
+    }
+    h+=`<tr class="dt"><td>${esc(gr.total)}</td>${rowCells(tot)}</tr>`;
+    circle=circle.concat(tot);
+  }
+  h+=`<tr class="cr"><td>Circle W/O Vemali</td>${rowCells(circle)}</tr>`;
+  h+=`<tr class="cr"><td>Circle With Vemali</td>${rowCells(circle.concat(vemali))}</tr>`;
+  h+='</tbody></table></div>';
+  if(unmatched.length) h+=`<div class="warn">${unmatched.length} application(s) have a sub-division not in the Summary list and are not counted above: ${esc([...new Set(unmatched.map(x=>x.sd2))].join(', '))}</div>`;
+  h+=`<div class="note">Rule used: Current Stage = <b>Inspection</b> and Sub Status = <b>Pending</b> (action pending with DISCOM). Days = report date − Consumer Action Date (consumer acceptance; falls back to Last Action Date). Consumer no. starting 2101 / 2110 → <b>Vemali</b>. Zero values are left blank. "Grand Total" includes cases pending more than 9 days. Click any number to see the applications.</div>`;
+  $('sSummary').innerHTML=h;
+
+  // detail list
+  let t=`<div class="wrap"><table class="rpt xt"><thead><tr>
+    <th>Sr</th><th>Installation Date</th><th>Application Number</th><th>Consumer No</th><th>Circle</th><th>Division</th><th>Sub Division</th>
+    <th>Consumer Name</th><th>Consumer mobile</th><th>Vendor Name</th><th>Action</th><th>Sub Division 2</th><th>Days</th><th>Slab</th></tr></thead><tbody>`;
+  recs.forEach((x,i)=>{ const r=x.r;
+    t+=`<tr><td class="c">${i+1}</td><td class="c" data-t="s">${fmtD(x.d)}</td><td data-t="s">${esc(g(r,'Application Number'))}</td><td data-t="s">${esc(consNo(r))}</td>
+      <td>${esc(g(r,'Circle Name'))}</td><td>${esc(g(r,'Division Name'))}</td><td>${esc(g(r,'Sub-Division Name'))}</td><td>${esc(g(r,'Consumer Name'))}</td>
+      <td data-t="s">${esc(g(r,'Mobile (Masked)'))}</td><td>${esc(g(r,'Vendor Name'))}</td><td></td><td>${esc(x.sd2)}</td><td class="n">${x.days??''}</td><td>${x.days==null?'':slab(x.days)}</td></tr>`; });
+  t+='</tbody></table></div><div class="note">Vendor mobile is not available in the portal CSV, so Vendor Name is shown instead. The "Action" column is left blank for remarks.</div>';
+  $('sInsp').innerHTML=`<div class="toolbar"><b>${recs.length} applications pending for inspection</b></div>`+t;
+}
+
+/* ---- MIS pivots ---- */
+function buildRWA(){
+  const recs=ROWS.filter(r=>g(r,'Consumer Category')==='Resident Welfare Association' && MIS_PENDING_STAGES.includes(g(r,'Current Stage')));
+  $('sRWA').innerHTML=fltTable([['Consumer Category','Resident Welfare Association']])+
+    `<div class="wrap">${pivotDivSub(recs,r=>g(r,'Current Stage'),{valueName:'Count of Application Number',colName:'Current Stage'})}</div>`+
+    `<div class="note">Current Stage shown: ${MIS_PENDING_STAGES.join(', ')} (Subsidy Request / Subsidy Disbursal excluded).</div>`;
+}
+function buildReturn(){
+  const recs=ROWS.filter(r=>g(r,'Installation Status')==='Installation Completed but returned by discom');
+  $('sReturn').innerHTML=fltTable([['Installation Status','Installation Completed but returned by discom']])+
+    `<div class="wrap">${pivotDivSub(recs,null,{valueName:'Count of Registration Number'})}</div>`;
+}
+const instRecs=()=>ROWS.filter(r=>INST_STAGES.includes(g(r,'Current Stage')));
+function buildInst(){
+  $('sInst').innerHTML=fltTable([['Current Stage',INST_STAGES.join(', ')]])+
+    `<div class="wrap">${pivotDivSub(instRecs(),null,{valueName:'Count of Registration Number'})}</div>`;
+}
+function buildInstSt(){
+  $('sInstSt').innerHTML=fltTable([['Current Stage',INST_STAGES.join(', ')]])+
+    `<div class="wrap">${pivotDivSub(instRecs(),r=>g(r,'Installation Status')||'(blank)',{valueName:'Count of Registration Number',colName:'Installation Status'})}</div>`;
+}
+function buildVendor(){
+  const recs=instRecs(), colFn=r=>g(r,'Installation Status')||'(blank)';
+  const cols=[...new Set(recs.map(colFn))].sort((a,b)=>a==='(blank)'?1:b==='(blank)'?-1:cmp(a,b));
+  const vm=new Map(); recs.forEach(r=>{ const v=gRaw(r,'Vendor Name').trim()||'(blank)'; if(!vm.has(v)) vm.set(v,[]); vm.get(v).push(r); });
+  const vs=[...vm.keys()].sort((a,b)=>vm.get(b).length-vm.get(a).length || cmp(a,b));
+  let h=fltTable([['Current Stage',INST_STAGES.join(', ')]])+`<div class="toolbar"><input class="search" placeholder="Search vendor…" oninput="filterRows(this,'vendT')"> <span class="note">${vs.length} vendors</span></div>`;
+  h+=`<div class="wrap"><table class="rpt xt" id="vendT"><thead><tr><th>Count of Registration Number</th><th colspan="${cols.length+1}">Installation Status</th></tr>
+    <tr><th>Vendor Name</th>${cols.map(c=>`<th class="wh">${esc(c)}</th>`).join('')}<th>Grand Total</th></tr></thead><tbody>`;
+  vs.forEach(v=>{ const l=vm.get(v); h+=`<tr><td>${esc(v)}</td>${cols.map(c=>cell(l.filter(r=>colFn(r)===c))).join('')}${cell(l)}</tr>`; });
+  h+=`<tr class="gt"><td>Grand Total</td>${cols.map(c=>cell(recs.filter(r=>colFn(r)===c))).join('')}${cell(recs)}</tr></tbody></table></div>`;
+  $('sVendor').innerHTML=h;
+}
+/* rows = date (Year/Month/Date), columns = Division + Grand Total; recs = [{r,d}] */
+function dateDivTable(recs,valueName){
+  recs.forEach(x=>x.div=g(x.r,'Division Name')||'(blank)');
+  const divs=[...new Set(recs.map(x=>x.div))].sort(cmp);
+  const days=new Map(); recs.forEach(x=>{ if(!days.has(x.d)) days.set(x.d,[]); days.get(x.d).push(x); });
+  const keys=[...days.keys()].sort((a,b)=>a-b);
+  const divCells=list=>divs.map(dv=>cell(list.filter(x=>x.div===dv).map(x=>x.r))).join('')+cell(list.map(x=>x.r),'n b');
+  let h=`<div class="wrap"><table class="rpt xt"><thead>
+    <tr><th rowspan="2">Year</th><th rowspan="2">Month</th><th rowspan="2">Date</th><th colspan="${divs.length+1}">${esc(valueName)}</th></tr>
+    <tr>${divs.map(d=>`<th>${esc(d)}</th>`).join('')}<th>Grand Total</th></tr></thead><tbody>`;
+  let py=null,pm=null;
+  keys.forEach(k=>{ const d=new Date(k*864e5), y=d.getUTCFullYear(), m=MONC[d.getUTCMonth()];
+    h+=`<tr><td class="c">${y!==py?y:''}</td><td class="c">${(y!==py||m!==pm)?m:''}</td><td data-t="s">${String(d.getUTCDate()).padStart(2,'0')}-${m}</td>${divCells(days.get(k))}</tr>`; py=y; pm=m; });
+  h+=`<tr class="gt"><td colspan="3">Grand Total</td>${divCells(recs)}</tr></tbody></table></div>`;
+  return h;
+}
+function buildVsel(){
+  const upto=iso2dn($('dAppUpto').value), from=iso2dn($('dVsFrom').value), to=iso2dn($('dVsTo').value);
+  const recs=[];
+  for(const r of ROWS){
+    const vd=pd(g(r,'Initial Date of Vendor Selection by Consumer')); if(vd==null) continue;
+    if(from!=null && vd<from) continue; if(to!=null && vd>to) continue;
+    if(upto!=null){ const ad=pd(g(r,'Initial Application Submission Date')); if(ad==null||ad>upto) continue; }
+    recs.push({r,d:vd});
+  }
+  let h=fltTable([['Initial Application Submission Date','up to '+fmtD(upto)],['Initial Date of Vendor Selection by Consumer',fmtD(from)+' to '+fmtD(to)]]);
+  h+=dateDivTable(recs,'Nos of Application - Vendor Selected');
+  h+=`<div class="note">Counts applications whose first vendor selection falls in the chosen period and which were submitted on or before the cut-off date (same as the two timeline filters in the original Sheet1).</div>`;
+  $('sVsel').innerHTML=h;
+}
+function buildInspAp(){
+  const from=iso2dn($('dIaFrom').value), to=iso2dn($('dIaTo').value);
+  const recs=[];
+  for(const r of ROWS){
+    const d=pd(g(r,'Initial Inspection Approval Date')); if(d==null) continue;
+    if(from!=null && d<from) continue; if(to!=null && d>to) continue;
+    recs.push({r,d});
+  }
+  let h=fltTable([['Initial Inspection Approval Date',fmtD(from)+' to '+fmtD(to)]]);
+  h+=dateDivTable(recs,'Nos of Application - Inspection Approved');
+  h+=`<div class="note">Counted on the <b>Initial Inspection Approval Date</b> (the date the DISCOM first approved the inspection). Change the "Inspection approved from / to" dates above and press Regenerate.</div>`;
+  $('sInspAp').innerHTML=h;
+}
+function buildReg(){
+  const from=iso2dn($('dRgFrom').value), to=iso2dn($('dRgTo').value);
+  const capMax=parseFloat($('capMax').value); const cap=isNaN(capMax)?2.18:capMax;
+  const all=[], small=[];
+  for(const r of ROWS){
+    const d=pd(g(r,'Initial Application Submission Date')); if(d==null) continue;
+    if(from!=null && d<from) continue; if(to!=null && d>to) continue;
+    all.push({r,d});
+    const kw=parseFloat(g(r,'Proposed Capacity (in KW)'));
+    if(!isNaN(kw) && kw<=cap+1e-9) small.push({r,d});
+  }
+  let h=fltTable([['Initial Application Submission Date',fmtD(from)+' to '+fmtD(to)]]);
+  h+=`<div class="toolbar"><b>A) Applications registered – all capacities</b></div>`;
+  h+=dateDivTable(all,'Nos of Application Registered');
+  h+=`<div class="toolbar"><b>B) Applications registered with PV capacity ≤ ${cap} kW</b></div>`;
+  h+=dateDivTable(small,`Nos of Application Registered (PV Capacity ≤ ${cap} kW)`);
+  h+=`<div class="note">Counted on <b>Initial Application Submission Date</b>. PV capacity = <b>Proposed Capacity (in KW)</b> in the CSV. Change the dates or the capacity limit above and press Regenerate.</div>`;
+  $('sReg').innerHTML=h;
+}
+/* Ageing of Installation + Upload Agreement cases from vendor selection date, vendor-wise */
+const AGE_BUCKETS=['A-Within 1 Month','B-Between 1 to 3 Month','C-Between 3 to 6 Month','D-Between 6 to 12 Month','E-More than 12 Month'];
+function monthsBack(dn,k){ const x=new Date(dn*864e5); const y=x.getUTCFullYear(), m=x.getUTCMonth()-k, d=x.getUTCDate();
+  const last=new Date(Date.UTC(y,m+1,0)).getUTCDate(); return Date.UTC(y,m,Math.min(d,last))/864e5; }
+let AGE_DIV='';
+function buildAge(){
+  const rep=iso2dn($('dReport').value)??todayDn();
+  const b1=monthsBack(rep,1), b3=monthsBack(rep,3), b6=monthsBack(rep,6), b12=monthsBack(rep,12);
+  const bucket=d=>d==null?null:d>=b1?0:d>=b3?1:d>=b6?2:d>=b12?3:4;
+  const base=instRecs().map(r=>{ const d=pd(g(r,'Latest Date of Vendor Selection by Consumer'))??pd(g(r,'Initial Date of Vendor Selection by Consumer')); return {r,b:bucket(d),div:g(r,'Division Name')||'(blank)'}; });
+  const divs=[...new Set(base.map(x=>x.div))].sort(cmp);
+  if(AGE_DIV && !divs.includes(AGE_DIV)) AGE_DIV='';
+  const recs=base.filter(x=>!AGE_DIV||x.div===AGE_DIV);
+  const vm=new Map(); recs.forEach(x=>{ const v=gRaw(x.r,'Vendor Name').trim()||'(blank)'; if(!vm.has(v)) vm.set(v,[]); vm.get(v).push(x); });
+  const vs=[...vm.keys()].sort((a,b)=>vm.get(b).length-vm.get(a).length || cmp(a,b));
+  const rowCells=list=>AGE_BUCKETS.map((_,i)=>cell(list.filter(x=>x.b===i).map(x=>x.r))).join('')+cell(list.map(x=>x.r),'n b');
+  let h=fltTable([['Current Stage',INST_STAGES.join(', ')],['Division',AGE_DIV||'All'],['Age as on',fmtD(rep)+' (from Latest Date of Vendor Selection)']]);
+  h+=`<div class="toolbar">Division: <select id="ageDiv" onchange="AGE_DIV=this.value;REG_KEEP();buildAge()"><option value="">All divisions</option>${divs.map(d=>`<option${d===AGE_DIV?' selected':''}>${esc(d)}</option>`).join('')}</select>
+    <input class="search" placeholder="Search vendor…" oninput="filterRows(this,'ageT')"> <span class="note">${vs.length} vendors</span></div>`;
+  h+=`<div class="wrap"><table class="rpt xt" id="ageT"><thead><tr><th>Sr</th><th>Vendor Name</th>${AGE_BUCKETS.map(b=>`<th class="wh">${b}</th>`).join('')}<th>Grand Total</th></tr></thead><tbody>`;
+  vs.forEach((v,i)=>{ h+=`<tr><td class="c">${i+1}</td><td>${esc(v)}</td>${rowCells(vm.get(v))}</tr>`; });
+  h+=`<tr class="gt"><td colspan="2">Grand Total</td>${rowCells(recs)}</tr></tbody></table></div>`;
+  h+=`<div class="note">Applications at Current Stage <b>Installation</b> or <b>Upload Agreement</b>, aged from the <b>Latest Date of Vendor Selection by Consumer</b> to the report date, in calendar months (e.g. "Within 1 Month" = selected on or after ${fmtD(b1)}). Vendors sorted by Grand Total, highest first.</div>`;
+  $('sAge').innerHTML=h;
+}
+function REG_KEEP(){}  /* drill-down ids stay valid: REG is append-only */
+/* ---- Status Report ---- */
+const STATUS_DIVS=[['Baroda','Baroda OM'],['Jambuva','JAMBUVA'],['Dabhoi','DABHOI'],['Bodeli','BODELI']];  // [label in report, Division Name in CSV]
+const DEFAULT_TARGETS={Baroda:18258, Jambuva:26033, Dabhoi:8873, Bodeli:6639};   // 1.5 × (12172, 17355, 5915, 4426); total 59803
+const STATUS_COLS=[
+  ['Total Registered Applications','All Aplication',null],
+  ['Pending for Vendor Selection','Application under Feasibility & Vendor Selection Current Stage',['Feasibility','Vendor Selection']],
+  ['Total Applications under Installation','Application under Installation & Upload Agreement Current Stage',['Installation','Upload Agreement']],
+  ['Inspection Pending','Applications under Inspection Current Stage',['Inspection']],
+  ['Project Commisioned','Applications under Subsidy Disbursal & Subsidy Request Current Stage',['Subsidy Disbursal','Subsidy Request']]
+];
+const TG_KEY='pmsgy_targets_v3';
+function loadTargets(){ let t={}; try{ t=JSON.parse(localStorage.getItem(TG_KEY)||'{}'); }catch(e){} return Object.assign({},DEFAULT_TARGETS,t); }
+function saveTarget(k,v){ try{ const t=loadTargets(); t[k]=v===''?'':+v; localStorage.setItem(TG_KEY,JSON.stringify(t)); }catch(e){} updTargetTotal(); buildStatusSub(); }
+function resetTargets(){ try{ localStorage.removeItem(TG_KEY); }catch(e){} buildStatus(); }
+function updTargetTotal(){ let s=0,any=false; document.querySelectorAll('#sStat input.tgt').forEach(i=>{ const v=parseFloat(i.value); if(!isNaN(v)){s+=v;any=true;} }); const c=$('tgtTot'); if(c) c.textContent=any?s:''; updShort(); }
+const inCols=(r,st)=>!st||st.includes(g(r,'Current Stage'));
+const COMM_ST=['Subsidy Disbursal','Subsidy Request'];
+const EXTRA_HDR=['Shortfall against Target','Shortfall %','Achievement %'];
+const pct=v=>isFinite(v)?(v*100).toFixed(2)+'%':'';
+function sfVals(t,c){ if(!t) return ['','','']; const sf=Math.max(0,t-c); return [sf, pct(sf/t), pct(c/t)]; }
+const sfTds=(t,c,id)=>{ const v=sfVals(t,c); return `<td class="n b" style="color:#c00000"${id?` id="sf_${id}"`:''}>${v[0]}</td><td class="n" style="color:#c00000"${id?` id="sp_${id}"`:''}>${v[1]}</td><td class="n b" style="color:#2e7d32"${id?` id="ap_${id}"`:''}>${v[2]}</td>`; };
+function updShort(){
+  let T=0,Cm=0;
+  document.querySelectorAll('#sStat tr[data-id]').forEach(tr=>{ const id=tr.dataset.id, c=+tr.dataset.comm, i=tr.querySelector('input.tgt'), t=parseFloat(i.value)||0; T+=t; Cm+=c;
+    const v=sfVals(t,c); $('sf_'+id).textContent=v[0]; $('sp_'+id).textContent=v[1]; $('ap_'+id).textContent=v[2]; });
+  const tot=$('sStatTotRow'); if(tot){ const v=sfVals(T,+tot.dataset.comm); $('sf_TOT').textContent=v[0]; $('sp_TOT').textContent=v[1]; $('ap_TOT').textContent=v[2]; }
+}
+/* split a whole-number target in proportion to weights, largest-remainder rounding so parts add up exactly */
+function splitTarget(total,weights){
+  const W=weights.reduce((a,b)=>a+b,0); if(!W||!total) return weights.map(()=>0);
+  const raw=weights.map(w=>total*w/W), out=raw.map(Math.floor); let left=Math.round(total)-out.reduce((a,b)=>a+b,0);
+  raw.map((v,i)=>[v-Math.floor(v),i]).sort((x,y)=>y[0]-x[0]).slice(0,left).forEach(([,i])=>out[i]++);
+  return out;
+}
+function buildStatus(){
+  const tg=loadTargets(), rep=iso2dn($('dReport').value)??todayDn();
+  let h=`<div class="toolbar"><b>A) Division wise</b> <button class="ghost" onclick="resetTargets()">Reset targets to default</button></div>
+    <div class="wrap"><table class="rpt xt"><thead>
+    <tr><th class="title" colspan="${STATUS_COLS.length+2+EXTRA_HDR.length}">PM Surya Ghar – Status Report (as on ${fmtD(rep)})</th></tr>
+    <tr><th>Name of Division</th><th class="wh">Target for Installation</th>${STATUS_COLS.map(c=>`<th class="wh">${c[0]}</th>`).join('')}${EXTRA_HDR.map(x=>`<th class="wh">${x}</th>`).join('')}</tr></thead><tbody>`;
+  const known=new Set(STATUS_DIVS.map(d=>norm(d[1])));
+  STATUS_DIVS.forEach(([lbl,div])=>{
+    const list=ROWS.filter(r=>norm(g(r,'Division Name'))===norm(div));
+    const comm=list.filter(r=>COMM_ST.includes(g(r,'Current Stage'))).length;
+    h+=`<tr data-comm="${comm}" data-id="${lbl}"><td class="lbl">${esc(lbl)}</td><td class="n"><input class="tgt" data-div="${lbl}" type="number" min="0" value="${esc(tg[lbl]??'')}" oninput="saveTarget('${lbl}',this.value)" style="width:90px;text-align:right;border:1px solid #c9d3de;padding:2px 4px;font:inherit;font-weight:700"></td>${STATUS_COLS.map(c=>cellZ(list.filter(r=>inCols(r,c[2])),'n b')).join('')}${sfTds(+tg[lbl]||0,comm,lbl)}</tr>`;
+  });
+  const all=ROWS.filter(r=>known.has(norm(g(r,'Division Name'))));
+  h+=`<tr class="gt" id="sStatTotRow" data-comm="${all.filter(r=>COMM_ST.includes(g(r,'Current Stage'))).length}"><td>Total</td><td class="n" id="tgtTot"></td>${STATUS_COLS.map(c=>cellZ(all.filter(r=>inCols(r,c[2])),'n b')).join('')}${sfTds(0,0,'TOT')}</tr>`;
+  h+=`</tbody></table></div>`;
+  h+=`<table class="rpt xt noprint" style="margin-top:6px"><tbody><tr><td class="lbl">Note</td><td></td>${STATUS_COLS.map(c=>`<td style="white-space:normal;max-width:170px;font-size:12px">${esc(c[1])}</td>`).join('')}<td style="white-space:normal;max-width:170px;font-size:12px">Target − Project Commisioned</td><td style="white-space:normal;max-width:170px;font-size:12px">Shortfall ÷ Target</td><td style="white-space:normal;max-width:170px;font-size:12px">Project Commisioned ÷ Target</td></tr></tbody></table>`;
+  const other=ROWS.length-all.length; if(other) h+=`<div class="warn">${other} application(s) belong to a division not in this report and are not counted.</div>`;
+  h+=`<div class="note">Targets are pre-filled; you can change them and the change is remembered on this computer. Click any number to see the applications.</div>`;
+  h+=`<div class="toolbar" style="margin-top:18px"><b>B) Sub-division wise</b></div><div id="sStatSub"></div>`;
+  $('sStat').innerHTML=h; updTargetTotal(); buildStatusSub();
+}
+function subFactor(){ const v=parseFloat(lsGetF('pmsgy_subfactor','1.5')); return isNaN(v)?1.5:v; }
+function lsGetF(k,d){ try{ const v=localStorage.getItem(k); return v==null?d:v; }catch(e){ return d; } }
+function saveSubFactor(v){ try{ localStorage.setItem('pmsgy_subfactor',v); }catch(e){} buildStatusSub(); }
+function buildStatusSub(){
+  const box=$('sStatSub'); if(!box) return;
+  const tgt={}; document.querySelectorAll('#sStat input.tgt').forEach(i=>tgt[i.dataset.div]=parseFloat(i.value)||0);
+  let h=`<div class="wrap"><table class="rpt xt"><thead>
+    <tr><th>Name of Division</th><th>Name of Sub Division</th><th class="wh">Target for Installation</th>${STATUS_COLS.map(c=>`<th class="wh">${c[0]}</th>`).join('')}${EXTRA_HDR.map(x=>`<th class="wh">${x}</th>`).join('')}</tr></thead><tbody>`;
+  let gAll=[], gT=0;
+  STATUS_DIVS.forEach(([lbl,div])=>{
+    const list=ROWS.filter(r=>norm(g(r,'Division Name'))===norm(div));
+    const sm=new Map(); list.forEach(r=>{ const k=g(r,'Sub-Division Name')||'(blank)'; if(!sm.has(k)) sm.set(k,[]); sm.get(k).push(r); });
+    const subs=[...sm.keys()].sort(cmp), WEIGHT_ST=COMM_ST.concat(INST_STAGES), parts=splitTarget(tgt[lbl]||0,subs.map(s=>sm.get(s).filter(r=>WEIGHT_ST.includes(g(r,'Current Stage'))).length));
+    subs.forEach((s,i)=>{ h+=`<tr>${i===0?`<td class="lbl" rowspan="${subs.length}">${esc(lbl)}</td>`:''}<td>${esc(s)}</td><td class="n b">${parts[i]||''}</td>${STATUS_COLS.map(c=>cell(sm.get(s).filter(r=>inCols(r,c[2])))).join('')}${sfTds(parts[i]||0,sm.get(s).filter(r=>COMM_ST.includes(g(r,'Current Stage'))).length)}</tr>`; });
+    const dt=parts.reduce((a,b)=>a+b,0);
+    h+=`<tr class="dt"><td colspan="2">${esc(lbl)} Division</td><td class="n">${dt||''}</td>${STATUS_COLS.map(c=>cell(list.filter(r=>inCols(r,c[2])))).join('')}${sfTds(dt,list.filter(r=>COMM_ST.includes(g(r,'Current Stage'))).length)}</tr>`;
+    gAll=gAll.concat(list); gT+=dt;
+  });
+  h+=`<tr class="gt"><td colspan="2">Total</td><td class="n">${gT||''}</td>${STATUS_COLS.map(c=>cell(gAll.filter(r=>inCols(r,c[2])))).join('')}${sfTds(gT,gAll.filter(r=>COMM_ST.includes(g(r,'Current Stage'))).length)}</tr></tbody></table></div>`;
+  h+=`<div class="note">Sub-division target = division target shared in proportion to each sub-division's (Project Commisioned + Total Applications under Installation), rounded so the sub-division targets add up exactly to the division target. It updates automatically when a division target is changed.</div>`;
+  box.innerHTML=h;
+}
+function exportStatus(){
+  if(!needXLSX()) return; const wb=XLSX.utils.book_new();
+  const ws=sheetFromSection('sStat'); if(ws['!cols']) ws['!cols']=ws['!cols'].map((c,i)=>({wch:i===0?18:i===1?20:15}));
+  XLSX.utils.book_append_sheet(wb,ws,'Status Report');
+  XLSX.writeFile(wb,`Status_Report_${stamp()}.xlsx`);
+}
+/* ---- New applications <= capacity: vendor selected / not selected, sub-division wise ---- */
+const NOT_SEL_ST=['Feasibility','Vendor Selection'];
+function naInit(){ if(!$('naFrom').value){ const y=todayDn()-1; $('naFrom').value=dn2iso(y); $('naTo').value=dn2iso(y); } buildNewApp(); }
+function naQuick(k){ const r=iso2dn($('dReport').value)??todayDn();
+  if(k===0){ $('naFrom').value=$('naTo').value=dn2iso(r); }
+  if(k===1){ $('naFrom').value=$('naTo').value=dn2iso(todayDn()-1); }
+  if(k===2){ const x=new Date(r*864e5); $('naFrom').value=dn2iso(Date.UTC(x.getUTCFullYear(),x.getUTCMonth(),1)/864e5); $('naTo').value=dn2iso(r); }
+  buildNewApp(); }
+function buildNewApp(){
+  if(!ROWS.length) return;
+  const from=iso2dn($('naFrom').value), to=iso2dn($('naTo').value);
+  const capV=parseFloat($('capMax').value), cap=isNaN(capV)?2.18:capV;
+  const recs=ROWS.filter(r=>{ const d=pd(g(r,'Initial Application Submission Date')); if(d==null||(from!=null&&d<from)||(to!=null&&d>to)) return false;
+    const kw=parseFloat(g(r,'Proposed Capacity (in KW)')); return !isNaN(kw)&&kw<=cap+1e-9; });
+  const colFn=r=>{ const st=g(r,'Current Stage'); if(!NOT_SEL_ST.includes(st)) return 'Vendor Selected'; if(st==='Vendor Selection' && norm(g(r,'Sub Status of Current Stage'))==='selected') return 'Vendor Selected'; return 'Vendor Not Selected'; };
+  const period=from===to?fmtD(from):fmtD(from)+' to '+fmtD(to);
+  let h=`<div class="wrap"><table class="rpt xt"><thead><tr><th class="title">New Applications upto ${cap} KW – Registered ${period}</th></tr></thead></table></div>`;
+  h+=fltTable([['Initial Application Submission Date',period],['Proposed Capacity (in KW)','≤ '+cap]]);
+  h+=`<div class="wrap">${pivotDivSub(recs,colFn,{valueName:'Nos of New Application',colName:'Vendor Selection Status',colOrder:['Vendor Selected','Vendor Not Selected']})}</div>`;
+  h+=`<div class="note">Vendor Not Selected = Current Stage <b>Feasibility</b>, or <b>Vendor Selection</b> with Sub Status <b>Pending</b>. Vendor Selection with Sub Status <b>Selected</b>, and all later stages = Vendor Selected. Capacity limit follows the "PV capacity up to (kW)" box at the top. Click any number to see the applications.</div>`;
+  $('sNew').innerHTML=h;
+}
+function exportNewApp(){ if(!needXLSX()) return; const wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,sheetFromSection('sNew'),'New App upto 2.18 KW');
+  XLSX.writeFile(wb,'New_Application_upto_2.18KW_'+($('naFrom').value||'')+'_to_'+($('naTo').value||'')+'.xlsx'); }
+function rawTable(rows,idx){
+  return `<table class="rpt"><thead><tr>${idx.map(i=>`<th>${esc(HEAD[i])}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${idx.map(i=>`<td data-t="s">${esc(String(r[i]??'').replace(/^'/,''))}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+}
+function filterRows(inp,id){ const q=norm(inp.value); document.querySelectorAll('#'+id+' tbody tr').forEach(tr=>{ if(tr.classList.contains('gt')) return; tr.style.display=!q||norm(tr.cells[0].textContent).includes(q)?'':'none'; }); }
+
+/* ================= DRILL-DOWN ================= */
+const DRILL_COLS=['Application Number','Consumer Number','Consumer Name','Division Name','Sub-Division Name','Current Stage','Sub Status of Current Stage','Installation Status','Vendor Name','Mobile (Masked)','Last Action Date','Proposed Capacity (in KW)'];
+document.addEventListener('click',e=>{
+  const td=e.target.closest('td.k'); if(!td) return;
+  const list=REG[+td.dataset.r]; if(!list) return;
+  const tr=td.parentElement, table=td.closest('table');
+  const rowLbl=[...tr.cells].filter(c=>!c.classList.contains('n')).map(c=>c.textContent).join(' › ');
+  let colLbl=''; const hdr=table.tHead.rows[table.tHead.rows.length-1];
+  const idx=[...tr.children].indexOf(td), off=hdr.cells.length-tr.cells.length; const hc=hdr.cells[idx+off]; if(hc) colLbl=hc.textContent;
+  MODAL_LIST=list; MODAL_TITLE=`${rowLbl} | ${colLbl} — ${list.length} application(s)`;
+  $('mTitle').textContent=MODAL_TITLE;
+  const ix=DRILL_COLS.map(c=>C[norm(c)]).filter(i=>i!=null);
+  $('mBody').innerHTML=rawTable(list,ix);
+  $('modal').classList.add('on');
+});
+function closeModal(){ $('modal').classList.remove('on'); }
+$('modal').onclick=e=>{ if(e.target.id==='modal') closeModal(); };
+document.addEventListener('keydown',e=>{ if(e.key==='Escape') closeModal(); });
+
+/* ================= TABS ================= */
+document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>{
+  document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('on',x===t));
+  document.querySelectorAll('.panel').forEach(p=>p.classList.toggle('on',p.id===t.dataset.p));
+});
+document.querySelectorAll('.st').forEach(t=>t.onclick=()=>{
+  const p=t.closest('.panel');
+  p.querySelectorAll('.st').forEach(x=>x.classList.toggle('on',x===t));
+  p.querySelectorAll('.sec').forEach(s=>s.classList.toggle('on',s.id===t.dataset.s));
+});
+
+/* ================= EXPORT ================= */
+function stamp(){ const v=$('dReport').value; return v?v.split('-').reverse().join('-'):''; }
+const BRD={style:'thin',color:{rgb:'8EA9C1'}};
+function rgbHex(c){ const m=String(c).match(/rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?/); if(!m) return null; if(m[4]!==undefined && +m[4]===0) return null; return [m[1],m[2],m[3]].map(x=>(+x).toString(16).padStart(2,'0')).join('').toUpperCase(); }
+function addTable(ws,table,R0,st){
+  const occ=new Set(), merges=ws['!merges']||(ws['!merges']=[]); let maxC=0; const rows=[...table.rows];
+  rows.forEach((tr,ri)=>{ let c=0; const r=R0+ri;
+    for(const td of tr.cells){
+      while(occ.has(r+','+c)) c++;
+      const cs=td.colSpan||1, rs=td.rowSpan||1, txt=(td.querySelector('input')?td.querySelector('input').value:td.textContent).replace(/ /g,' ').trim();
+      let v=txt, t='s'; if(td.dataset.t!=='s' && /^-?\d+(\.\d+)?$/.test(txt) && txt.length<15){ v=+txt; t='n'; }
+      const cs2=getComputedStyle(td), bg=rgbHex(cs2.backgroundColor), fc=td.classList.contains('k')?null:rgbHex(cs2.color), al=cs2.textAlign;
+      const sty={font:{name:'Calibri',sz:11,bold:+cs2.fontWeight>=600},
+        alignment:{horizontal:al==='right'?'right':al==='center'?'center':'left',vertical:'center',wrapText:td.classList.contains('wh')},
+        border:{top:BRD,bottom:BRD,left:BRD,right:BRD}};
+      if(fc && fc!=='000000') sty.font.color={rgb:fc};
+      if(bg && bg!=='FFFFFF') sty.fill={patternType:'solid',fgColor:{rgb:bg}};
+      for(let i=0;i<rs;i++) for(let j=0;j<cs;j++){ ws[XLSX.utils.encode_cell({r:r+i,c:c+j})]=(i||j||txt==='')?{t:'s',v:'',s:sty}:{t,v,s:sty}; occ.add((r+i)+','+(c+j)); }
+      if(cs>1||rs>1) merges.push({s:{r,c},e:{r:r+rs-1,c:c+cs-1}});
+      if(cs===1 && !table.classList.contains('flt')){ const L=td.classList.contains('wh')?12:Math.min(45,txt.length+2); st.w[c]=Math.max(st.w[c]||6,L); }
+      c+=cs; if(c>maxC) maxC=c;
+    }
+  });
+  return {rows:rows.length,maxC};
+}
+function sheetFromSection(secId){
+  const tables=[...$(secId).querySelectorAll('table.xt')]; if(!tables.length) return XLSX.utils.aoa_to_sheet([['No data']]);
+  const ws={}, st={w:[]}; let R=0, maxC=1;
+  for(const t of tables){ const res=addTable(ws,t,R,st); R+=res.rows+1; maxC=Math.max(maxC,res.maxC); }
+  ws['!ref']=XLSX.utils.encode_range({s:{r:0,c:0},e:{r:Math.max(R-2,0),c:maxC-1}});
+  ws['!cols']=[...st.w].map(w=>({wch:w||8}));
+  return ws;
+}
+function needXLSX(){ if(typeof XLSX==='undefined'){ alert('Excel export library could not load (no internet). Use Print → Save as PDF, or connect to the internet once and reopen this file.'); return false; } return true; }
+function exportBOM(){
+  if(!needXLSX()) return; const wb=XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb,sheetFromSection('sSummary'),'Summary');
+  XLSX.utils.book_append_sheet(wb,sheetFromSection('sInsp'),'Inspection Pending');
+  XLSX.writeFile(wb,`BOM_Solar_Pendency_Report_${stamp()}.xlsx`);
+}
+function exportRegT(){ if(!needXLSX()) return; const wb=XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb,sheetFromSection('sReg'),'Registration');
+  XLSX.utils.book_append_sheet(wb,sheetFromSection('sNew'),'New App upto 2.18 KW');
+  XLSX.writeFile(wb,`Registration_${stamp()}.xlsx`); }
+function exportMIS(){
+  if(!needXLSX()) return; const wb=XLSX.utils.book_new();
+  [['sRWA','RWA'],['sReturn','Return'],['sInst','Installation'],['sInstSt','Installation Status'],['sVendor','Vendor Wise'],['sVsel','Sheet1'],['sInspAp','Inspection Approved'],['sAge','Vendor Ageing']]
+    .forEach(([id,n])=>XLSX.utils.book_append_sheet(wb,sheetFromSection(id),n));
+  XLSX.writeFile(wb,`MIS_Summary_${stamp()}.xlsx`);
+}
+function exportModal(){
+  if(!needXLSX()||!MODAL_LIST) return;
+  const ix=DRILL_COLS.map(c=>C[norm(c)]).filter(i=>i!=null);
+  const aoa=[ix.map(i=>HEAD[i].trim())].concat(MODAL_LIST.map(r=>ix.map(i=>String(r[i]??'').replace(/^'/,''))));
+  const wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(aoa),'List');
+  XLSX.writeFile(wb,'Application_List_'+stamp()+'.xlsx');
+}
+</script>
+<script type="text/plain" id="gasCode">/* PMSGY Daily Reporting – Google Sheet store
+   Paste into Extensions › Apps Script of a new Google Sheet, then Deploy › New deployment › Web app
+   (Execute as: Me, Who has access: Anyone). Copy the Web app URL into the HTML tool.
+   After pasting a NEW version of this code: Deploy › Manage deployments › Edit (pencil) › Version: New version › Deploy
+   (the URL stays the same; authorise Google Drive access when asked). */
+const SHEET = 'DailyReport';
+const KEYS  = ['date','rep_comm','rep_vend','rep_app','act_comm','act_vend','act_app','act_ason','remarks','updated'];
+const HEADS = ['Date','Reported - RTS Commissioned','Reported - Vendors Selected','Reported - New App upto 2.18 KW',
+               'Actual - RTS Commissioned','Actual - Vendors Selected','Actual - New App upto 2.18 KW',
+               'Actual as on (CSV date)','Remarks','Last Updated'];
+
+function sheet_() {
+  const ss = SpreadsheetApp.getActive();
+  let s = ss.getSheetByName(SHEET);
+  if (!s) {
+    s = ss.insertSheet(SHEET);
+    s.getRange(1, 1, 1, HEADS.length).setValues([HEADS]).setFontWeight('bold').setBackground('#ddebf7').setWrap(true);
+    s.setFrozenRows(1);
+    s.getRange('A:A').setNumberFormat('@');
+    s.getRange('H:H').setNumberFormat('@');
+  }
+  return s;
+}
+function rows_() {
+  const v = sheet_().getDataRange().getDisplayValues(); v.shift();
+  return v.filter(r => r[0]).map(r => { const o = {}; KEYS.forEach((k, i) => o[k] = r[i]); return o; });
+}
+function out_(obj, cb) {
+  const t = JSON.stringify(obj);
+  return cb ? ContentService.createTextOutput(cb + '(' + t + ')').setMimeType(ContentService.MimeType.JAVASCRIPT)
+            : ContentService.createTextOutput(t).setMimeType(ContentService.MimeType.JSON);
+}
+/* Saves a PDF (sent as base64) into Drive folder "PMSGY Reports Backup" */
+const BACKUP_FOLDER = 'PMSGY Reports Backup';
+function savePdf_(body) {
+  const it = DriveApp.getFoldersByName(BACKUP_FOLDER);
+  const folder = it.hasNext() ? it.next() : DriveApp.createFolder(BACKUP_FOLDER);
+  const blob = Utilities.newBlob(Utilities.base64Decode(body.data), 'application/pdf', body.name || ('PMSGY_Reports_' + Date.now() + '.pdf'));
+  const f = folder.createFile(blob);
+  return { ok: true, name: f.getName(), url: f.getUrl(), folder: folder.getUrl() };
+}
+function doGet(e) { return out_({ ok: true, rows: rows_() }, e && e.parameter && e.parameter.callback); }
+function doPost(e) {
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    const body = JSON.parse(e.postData.contents || '{}');
+    if (body.action === 'savePdf') return out_(savePdf_(body));
+    const s = sheet_();
+    const v = s.getDataRange().getDisplayValues();
+    const idx = {}; for (let i = 1; i < v.length; i++) if (v[i][0]) idx[v[i][0]] = i + 1;
+    (body.rows || []).forEach(r => {
+      if (!r.date) return;
+      r.updated = Utilities.formatDate(new Date(), 'Asia/Kolkata', 'dd-MM-yyyy HH:mm');
+      let row = idx[r.date];
+      if (!row) { s.appendRow(KEYS.map(k => k === 'date' ? r.date : '')); row = s.getLastRow(); idx[r.date] = row; }
+      const cur = s.getRange(row, 1, 1, KEYS.length).getValues()[0];
+      KEYS.forEach((k, i) => { if (k !== 'date' && r[k] !== undefined && r[k] !== null) cur[i] = r[k]; });
+      s.getRange(row, 1, 1, KEYS.length).setValues([cur]);
+    });
+    if (body.sort) s.getRange(2, 1, Math.max(1, s.getLastRow() - 1), KEYS.length).sort(1);
+    return out_({ ok: true, rows: rows_() });
+  } catch (err) {
+    return out_({ ok: false, error: String(err) });
+  } finally { lock.releaseLock(); }
+}
+</script>
+<script>
+/* ================= DAILY REPORTING ================= */
+const DR_URL_KEY='pmsgy_dr_url', DR_LOCAL_KEY='pmsgy_dr_records';
+const DR_KEYS=['rep_comm','rep_vend','rep_app','act_comm','act_vend','act_app'];
+const DR_MET=[['comm','(1) RTS Commissioned (Inspection Approved)'],['vend','(2) Vendors Selected'],['app','(3) New Application upto 2.18 KW']];
+let DR={}, DR_ACT=null;   // DR: date(yyyy-mm-dd) -> record ; DR_ACT: {comm:Map,vend:Map,app:Map, asOn}
+const lsGet=(k,d)=>{ try{ const v=localStorage.getItem(k); return v==null?d:v; }catch(e){ return d; } };
+const lsSet=(k,v)=>{ try{ localStorage.setItem(k,v); }catch(e){} };
+const DR_DEFAULT_URL='https://script.google.com/macros/s/AKfycbx5fFWi-OuezQz3RkGd35FyM_5mY9ooKVxogMj7ZOqHK3rNbjSYTqodua5NW7hRgIfN/exec';
+const drUrl=()=>(lsGet(DR_URL_KEY,'').trim()||DR_DEFAULT_URL);
+function drLocalSave(){ lsSet(DR_LOCAL_KEY,JSON.stringify(DR)); }
+function drMerge(rows){ (rows||[]).forEach(r=>{ if(!r||!r.date) return; const d=String(r.date).trim(); DR[d]=Object.assign(DR[d]||{},r,{date:d}); }); drLocalSave(); }
+function drConn(msg,cls){ const e=$('drConn'); e.textContent=msg; e.className='note '+(cls||''); }
+const todayIso=()=>{ const t=new Date(); return t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0'); };
+const num=v=>{ if(v===''||v==null) return null; const n=+v; return isNaN(n)?null:n; };
+
+async function drFetch(){
+  const url=drUrl(); if(!url){ drConn('Not connected to Google Sheet – records are kept only in this browser. Set up the sheet in section 3 to keep them safely and share across computers.'); return; }
+  drConn('Connecting to Google Sheet…');
+  try{ const res=await fetch(url+(url.includes('?')?'&':'?')+'t='+Date.now()); const j=await res.json();
+    if(!j.ok) throw new Error(j.error||'bad response'); drMerge(j.rows); drConn('Connected to Google Sheet ✓ – '+j.rows.length+' day(s) on record.','ok');
+  }catch(e){ drConn('Could not reach Google Sheet ('+e.message+'). Showing records saved in this browser. Most common cause: the web app is not deployed with "Who has access: Anyone" – open the URL in a new tab; if it shows a Google sign-in page, edit the deployment (Deploy › Manage deployments › Edit › Who has access: Anyone › New version › Deploy).','err'); }
+}
+async function drPost(rows){
+  drMerge(rows); const url=drUrl(); if(!url) return true;
+  try{ const res=await fetch(url,{method:'POST',body:JSON.stringify({rows,sort:true})}); const j=await res.json();
+    if(!j.ok) throw new Error(j.error||'bad response'); drMerge(j.rows); drConn('Saved to Google Sheet ✓ ('+new Date().toLocaleTimeString()+')','ok'); return true;
+  }catch(e){ drConn('Saved in this browser, but Google Sheet update failed ('+e.message+'). Use "Upload all local records" later.','err'); return false; }
+}
+function drSetUrl(){ lsSet(DR_URL_KEY,$('drUrl').value.trim()); drRefresh(); }
+async function drRefresh(){ await drFetch(); drLoadForm(); drTable(); }
+function drPushAll(){ const rows=Object.values(DR); if(!rows.length) return alert('No local records.'); drPost(rows).then(()=>drTable()); }
+function drBackup(){ const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([JSON.stringify(DR,null,1)],{type:'application/json'})); a.download='PMSGY_Daily_Report_backup_'+todayIso()+'.json'; a.click(); }
+function drRestore(inp){ const f=inp.files[0]; if(!f) return; f.text().then(t=>{ const o=JSON.parse(t); drMerge(Object.values(o)); drTable(); alert('Restored '+Object.keys(o).length+' day(s). Click "Upload all local records" to send them to the sheet.'); }); inp.value=''; }
+
+/* ---- actual figures from the loaded CSV ---- */
+function drBuildActuals(){
+  if(!ROWS.length){ DR_ACT=null; return; }
+  const m={comm:new Map(),vend:new Map(),app:new Map()}, add=(mp,d)=>{ if(d!=null) mp.set(d,(mp.get(d)||0)+1); };
+  const cap=parseFloat($('capMax')?.value); const cmax=isNaN(cap)?2.18:cap;
+  for(const r of ROWS){
+    add(m.comm,pd(g(r,'Initial Inspection Approval Date')));
+    add(m.vend,pd(g(r,'Initial Date of Vendor Selection by Consumer')));
+    const kw=parseFloat(g(r,'Proposed Capacity (in KW)')); if(!isNaN(kw)&&kw<=cmax+1e-9) add(m.app,pd(g(r,'Initial Application Submission Date')));
+  }
+  m.asOn=iso2dn($('dReport').value)??todayDn(); DR_ACT=m;
+}
+const actOf=(k,dn)=>DR_ACT?(DR_ACT[k].get(dn)||0):null;
+async function drAfterCsv(){
+  drBuildActuals(); if(!DR_ACT) return;
+  const asOn=DR_ACT.asOn, asIso=dn2iso(asOn), upd=[];
+  // refresh stored actuals for every reported day that is complete in this CSV (date before CSV date)
+  Object.values(DR).forEach(r=>{ const dn=iso2dn(r.date); if(dn==null||dn>=asOn) return;
+    if(r.act_ason && iso2dn(r.act_ason)>asOn) return;          // never overwrite with an older CSV
+    const nr={date:r.date,act_comm:actOf('comm',dn),act_vend:actOf('vend',dn),act_app:actOf('app',dn),act_ason:asIso};
+    if(String(r.act_comm)!==String(nr.act_comm)||String(r.act_vend)!==String(nr.act_vend)||String(r.act_app)!==String(nr.act_app)||r.act_ason!==asIso) upd.push(nr); });
+  if(upd.length) await drPost(upd);
+  drSuggest(); drTable();
+}
+
+/* ---- form ---- */
+function drLoadForm(){
+  const d=$('drDate').value||todayIso(), r=DR[d]||{};
+  $('drComm').value=r.rep_comm??''; $('drVend').value=r.rep_vend??''; $('drApp').value=r.rep_app??''; $('drRem').value=r.remarks??'';
+  $('drSaveMsg').textContent=DR[d]&&r.rep_comm!==''&&r.rep_comm!=null?'Already reported for this date – editing will overwrite.':'';
+  drSuggest(); drMsg();
+}
+function drSuggest(){
+  const ids={comm:'sgComm',vend:'sgVend',app:'sgApp'};
+  if(!DR_ACT){ Object.values(ids).forEach(i=>$(i).textContent='Load CSV to see suggestions from actual data.'); return; }
+  const d=iso2dn($('drDate').value||todayIso()), last=DR_ACT.asOn-1;
+  for(const [k,id] of Object.entries(ids)){
+    let s=0,n=0; for(let x=last-6;x<=last;x++){ s+=actOf(k,x); n++; }
+    const wk=d-7<DR_ACT.asOn?actOf(k,d-7):null;
+    $(id).textContent=`Actual last 7 days avg (to ${fmtD(last)}): ${Math.round(s/n)}`+(wk!=null?` · same day last week: ${wk}`:'');
+  }
+}
+function drMsgText(){
+  const d=$('drDate').value||todayIso(), dd=d.split('-');
+  const v=x=>$(x).value===''?'__':$(x).value;
+  return `PMSG Report BOMC Date ${dd[2]}/${dd[1]}/${dd[0].slice(2)}\n\n(1) Nos of RTS Commissioned (i.e. inspection Approved): ${v('drComm')}\n(2) Nos of Vendors selected: ${v('drVend')}\n(3) Nos of new application rec'd upto 2.18 KW: ${v('drApp')}`;
+}
+function drMsg(){ $('drMsgBox').value=drMsgText(); }
+async function drSaveReported(copy){
+  const d=$('drDate').value; if(!d) return alert('Select report date');
+  if(['drComm','drVend','drApp'].some(i=>$(i).value==='')) return alert('Enter all three figures');
+  const r={date:d,rep_comm:+$('drComm').value,rep_vend:+$('drVend').value,rep_app:+$('drApp').value,remarks:$('drRem').value};
+  const dn=iso2dn(d); if(DR_ACT && dn<DR_ACT.asOn) Object.assign(r,{act_comm:actOf('comm',dn),act_vend:actOf('vend',dn),act_app:actOf('app',dn),act_ason:dn2iso(DR_ACT.asOn)});
+  if(copy){ try{ await navigator.clipboard.writeText(drMsgText()); }catch(e){ $('drMsgBox').select(); document.execCommand('copy'); } }
+  $('drSaveMsg').textContent='Saving…';
+  const ok=await drPost([r]);
+  $('drSaveMsg').textContent=(ok?'Saved ✓':'Saved in browser only')+(copy?' · message copied – paste it in WhatsApp / mail':'');
+  drTable();
+}
+function drWhatsApp(){ window.open('https://wa.me/?text='+encodeURIComponent(drMsgText()),'_blank'); }
+
+/* ---- comparison table ---- */
+function drTable(){
+  const from=iso2dn($('drFrom').value), to=iso2dn($('drTo').value);
+  const dates=new Set(Object.keys(DR).filter(d=>{ const n=iso2dn(d); return n!=null&&(from==null||n>=from)&&(to==null||n<=to); }));
+  if(DR_ACT && from!=null){ for(let x=from;x<=Math.min(to??DR_ACT.asOn,DR_ACT.asOn-1);x++) dates.add(dn2iso(x)); }
+  const list=[...dates].sort();
+  const T={}; DR_MET.forEach(([k])=>T[k]={r:0,a:0,ra:0,aa:0});
+  let h=`<div class="wrap"><table class="rpt xt"><thead>
+    <tr><th class="title" colspan="${3+DR_MET.length*3}">PMSG Report BOMC – Reported vs Actual (${fmtD(from)} to ${fmtD(to)})</th></tr>
+    <tr><th rowspan="2">Date</th>${DR_MET.map(([,n])=>`<th colspan="3" class="wh" style="max-width:260px">${n}</th>`).join('')}<th rowspan="2" class="wh">Actual as on</th><th rowspan="2">Remarks</th></tr>
+    <tr>${DR_MET.map(()=>'<th>Reported</th><th>Actual</th><th class="wh">Diff (Actual − Reported)</th>').join('')}</tr></thead><tbody>`;
+  list.forEach(d=>{ const r=DR[d]||{}, dn=iso2dn(d); let live=false;
+    h+=`<tr><td class="c" data-t="s">${fmtD(dn)}</td>`;
+    DR_MET.forEach(([k])=>{
+      const rp=num(r['rep_'+k]); let ac=num(r['act_'+k]);
+      if(DR_ACT && dn<DR_ACT.asOn && (!r.act_ason || iso2dn(r.act_ason)<=DR_ACT.asOn)){ ac=actOf(k,dn); live=true; }
+      const df=(rp!=null&&ac!=null)?ac-rp:null;
+      if(rp!=null){ T[k].r+=rp; if(ac!=null){ T[k].ra+=rp; T[k].aa+=ac; } } if(ac!=null) T[k].a+=ac;
+      h+=`<td class="n">${rp??''}</td><td class="n">${ac??''}</td><td class="n ${df==null?'':df<0?'neg':'pos'}">${df==null?'':(df>0?'+':'')+df}</td>`;
+    });
+    const ason=live?dn2iso(DR_ACT.asOn):r.act_ason;
+    h+=`<td class="c" data-t="s">${ason?fmtD(iso2dn(ason)):(DR_ACT&&dn>=DR_ACT.asOn?'awaiting CSV':'')}</td><td>${esc(r.remarks||'')}</td></tr>`;
+  });
+  h+=`<tr class="gt"><td>Total</td>${DR_MET.map(([k])=>{ const t=T[k], df=t.aa-t.ra; return `<td class="n">${t.r}</td><td class="n">${t.a}</td><td class="n">${t.ra?(df>0?'+':'')+df:''}</td>`; }).join('')}<td></td><td></td></tr>`;
+  h+=`</tbody></table></div>`;
+  h+=`<div class="note">Diff in <span class="neg">red</span> = reported more than actual; <span class="pos">green</span> = actual equal or higher. Total Diff compares only days that have both figures. Actual for a day is taken from the latest CSV dated after that day (CSV of the same day is incomplete, so it shows "awaiting CSV"). Every newer CSV refreshes the stored actuals, because portal entries for a day keep coming in later.<br>
+    Actual definitions: (1) Initial Inspection Approval Date · (2) Initial Date of Vendor Selection by Consumer · (3) Initial Application Submission Date with Proposed Capacity ≤ ${$('capMax')?.value||2.18} kW.</div>`;
+  $('drCmp').innerHTML=h;
+}
+function drExport(){ if(!needXLSX()) return; const wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,sheetFromSection('drCmp'),'Reported vs Actual'); XLSX.writeFile(wb,'PMSG_Report_BOMC_Reported_vs_Actual_'+todayIso()+'.xlsx'); }
+
+/* ================= ALL-IN-ONE PDF ================= */
+const PDF_SECTIONS=[['sSummary','BOM Solar Pendency – Summary'],
+  ['sStat','Status Report'],['sReg','Registration – Applications Registered'],['sNew','Registration – New Applications upto 2.18 KW'],
+  ['sRWA','MIS Summary – RWA'],['sReturn','MIS Summary – Return'],['sInst','MIS Summary – Installation'],['sInstSt','MIS Summary – Installation Status'],
+  ['sVsel','MIS Summary – Vendor Selected (Sheet1)'],['sInspAp','MIS Summary – Inspection Approved'],
+  ['drCmp','Daily Report – Reported vs Actual']];
+const pdfClean=t=>String(t).replace(/≤/g,'<=').replace(/[−–—]/g,'-').replace(/›/g,'>').replace(/[✓⟳⬇⬆☁🖨📄💾]/g,'').replace(/[^\x00-\xFF]/g,'');
+/* column widths for wide tables: label columns sized to text, number columns share the rest */
+function pdfColWidths(t,avail){
+  const grid=[]; [...(t.tBodies[0]?t.tBodies[0].rows:[])].forEach((tr,ri)=>{ grid[ri]=grid[ri]||[]; let c=0;
+    for(const td of tr.cells){ while(grid[ri][c]!==undefined) c++; const cs=td.colSpan||1, rs=td.rowSpan||1;
+      for(let i=0;i<rs;i++) for(let j=0;j<cs;j++){ grid[ri+i]=grid[ri+i]||[]; grid[ri+i][c+j]=(i||j||cs>1)?null:td.textContent.trim(); } c+=cs; } });
+  const nc=Math.max(0,...grid.map(r=>r.length)); if(!nc) return null;
+  const isNum=[], len=[];
+  for(let c=0;c<nc;c++){ const v=grid.map(r=>r[c]).filter(x=>x); len[c]=Math.max(0,...v.map(x=>x.length)); isNum[c]=v.length>0 && v.every(x=>/^[\d.,%+\-\s]*$/.test(x)); }
+  const w=[]; let used=0, nNum=0;
+  for(let c=0;c<nc;c++){ if(isNum[c]){ nNum++; continue; } w[c]=Math.min(130,Math.max(44,len[c]*4.1+8)); used+=w[c]; }
+  const share=nNum?Math.max(30,(avail-used)/nNum):0;
+  const cs={}; for(let c=0;c<nc;c++) cs[c]={cellWidth:isNum[c]?share:w[c]};
+  return cs;
+}
+function pdfTableOpts(t,startY,leftM,avail){
+  const ncols=[...t.rows].reduce((m,r)=>Math.max(m,[...r.cells].reduce((x,c)=>x+(c.colSpan||1),0)),0), wide=ncols>7;
+  return {html:t,startY,theme:'grid',useCss:true,margin:{left:leftM,right:20,top:30,bottom:34},
+    styles:{fontSize:8,cellPadding:2.5,lineColor:[142,169,193],lineWidth:0.5,overflow:'linebreak'},
+    tableWidth:wide?avail:'wrap', columnStyles:wide?(pdfColWidths(t,avail)||{}):{},
+    didParseCell:d=>{ const el=d.cell.raw; const inp=el&&el.querySelector&&el.querySelector('input');
+      d.cell.text=(inp?[inp.value]:d.cell.text).map(pdfClean);
+      d.cell.styles.cellPadding={top:2.6,bottom:2.6,left:2.5,right:2.5}; d.cell.styles.halign='center'; d.cell.styles.valign='middle'; d.cell.styles.fontSize=t.classList.contains('flt')?8.5:8;
+      if(el&&el.classList&&el.classList.contains('k')) d.cell.styles.textColor=[0,0,0]; }};
+}
+function pdfBuild(){
+  if(!window.jspdf) throw new Error('PDF library could not load (no internet). Use Print › Save as PDF instead.');
+  const {jsPDF}=window.jspdf, doc=new jsPDF({orientation:'portrait',unit:'pt',format:'a4'});
+  const W=doc.internal.pageSize.getWidth(), H=doc.internal.pageSize.getHeight(), TOP=30, BOT=34, avail=W-40, TITLE_H=24, GAP=12;
+  const rep=fmtD(iso2dn($('dReport').value)??todayDn()); let first=true;
+  for(const [id,title] of PDF_SECTIONS){
+    const box=$(id); if(!box) continue;
+    const tables=[...box.querySelectorAll('table.rpt, table.flt')].filter(t=>!t.classList.contains('noprint') && t.rows.length);
+    if(!tables.length) continue;
+    // pass 1: measure width / height of each table on a scratch document
+    const m=tables.map(t=>{ const tmp=new jsPDF({orientation:'portrait',unit:'pt',format:'a4'});
+      tmp.autoTable(pdfTableOpts(t,TOP,20,avail)); const lt=tmp.lastAutoTable;
+      return {w:lt.columns.reduce((a,c)=>a+c.width,0), h:lt.finalY-TOP, pages:tmp.getNumberOfPages()}; });
+    const total=TITLE_H+m.reduce((a,x)=>a+x.h,0)+GAP*(m.length-1);
+    const onePage=m.every(x=>x.pages===1) && total<=H-TOP-BOT;
+    if(!first) doc.addPage(); first=false;
+    let y=onePage?TOP+(H-TOP-BOT-total)/2:TOP;
+    doc.setFont('helvetica','bold'); doc.setFontSize(13); doc.setTextColor(31,78,121); doc.text(pdfClean(title),W/2,y+12,{align:'center'});
+    y+=TITLE_H;
+    tables.forEach((t,i)=>{ const left=Math.max(20,(W-m[i].w)/2);
+      doc.autoTable(pdfTableOpts(t,y,left,avail)); y=doc.lastAutoTable.finalY+GAP; });
+  }
+  const n=doc.getNumberOfPages();
+  for(let i=1;i<=n;i++){ doc.setPage(i); doc.setFont('helvetica','normal'); doc.setFontSize(8); doc.setTextColor(110);
+    doc.text(`PM Surya Ghar – Baroda O&M Circle – Reports as on ${rep}  (source: ${FILE_NAME||'CSV'})`.replace(/–/g,'-'),20,H-14);
+    doc.text(`Page ${i} of ${n}`,W-20,H-14,{align:'right'}); }
+  return doc;
+}
+const pdfName=()=>{ const t=new Date(); return `PMSGY_Reports_BOMC_${stamp()}_${String(t.getHours()).padStart(2,'0')}${String(t.getMinutes()).padStart(2,'0')}.pdf`; };
+function pdfDownload(){ try{ $('pdfMsg').textContent='Building PDF…'; setTimeout(()=>{ try{ pdfBuild().save(pdfName()); $('pdfMsg').textContent='PDF downloaded.'; }catch(e){ $('pdfMsg').textContent=e.message; } },30); }catch(e){ alert(e.message); } }
+/* ---- init ---- */
+(function drInit(){
+  try{ DR=JSON.parse(lsGet(DR_LOCAL_KEY,'{}'))||{}; }catch(e){ DR={}; }
+  $('gasCodeView').textContent=$('gasCode').textContent;
+  $('drUrl').value=drUrl();
+  const t=todayIso(); $('drDate').value=t; $('drTo').value=t; $('drFrom').value=t.slice(0,8)+'01';
+  ['pBOM','pMIS','pStat','pRegT'].forEach(id=>{ const p=$(id); [...p.children].forEach(c=>c.classList.add('needcsv')); p.insertAdjacentHTML('afterbegin','<div class="nocsv">Load the portal CSV above to generate this report.</div>'); });
+  drLoadForm(); drTable(); drFetch().then(()=>{ drLoadForm(); drTable(); });
+})();
+</script>
+</body>
+</html>
