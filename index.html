@@ -391,7 +391,10 @@ function ingest(text){
   $('dRgTo').value=dn2iso(rep);
   $('btnRun').disabled=false;
   runAll();
-  setStatus(`Loaded ${FILE_NAME} — ${ROWS.length.toLocaleString('en-IN')} applications, ${HEAD.length} columns.`,'ok');
+  const latest=[['Application submitted','Initial Application Submission Date'],['Vendor selected','Initial Date of Vendor Selection by Consumer'],['Inspection approved','Initial Inspection Approval Date'],['Last action','Last Action Date']]
+    .map(([lbl,col])=>{ let m=null; for(const r of ROWS){ const d=pd(g(r,col)); if(d!=null&&(m==null||d>m)) m=d; } return `${lbl}: <b>${m==null?'–':fmtD(m)}</b>`; }).join(' · ');
+  setStatus(`Loaded ${FILE_NAME} — ${ROWS.length.toLocaleString('en-IN')} applications, ${HEAD.length} columns. Report date taken as ${fmtD(iso2dn($('dReport').value))}.`,'ok');
+  $('status').insertAdjacentHTML('beforeend',`<br><span style="color:#5d6b7a">Latest date found in this CSV → ${latest}</span>`);
 }
 
 /* ================= HELPERS ================= */
