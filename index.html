@@ -201,6 +201,7 @@ td.pos{color:#2e7d32;font-weight:700} td.neg{color:#c00000;font-weight:700}
         <div class="toolbar">
           <div class="fld"><label>From</label><input type="date" id="drFrom" onchange="drTable()"></div>
           <div class="fld"><label>To</label><input type="date" id="drTo" onchange="drTable()"></div>
+          <div class="fld"><label>Actuals counted up to</label><input type="date" id="drUpto" onchange="drSetUpto()"></div>
           <button class="ghost" onclick="drRefresh()">⟳ Refresh from sheet</button>
           <button class="ghost" onclick="drExport()">⬇ Excel</button>
           <button class="ghost" onclick="window.print()">🖨 Print</button>
@@ -934,14 +935,21 @@ function drBuildActuals(){
     add(m.vend,pd(g(r,'Initial Date of Vendor Selection by Consumer')));
     const kw=parseFloat(g(r,'Proposed Capacity (in KW)')); if(!isNaN(kw)&&kw<=cmax+1e-9) add(m.app,pd(g(r,'Initial Application Submission Date')));
   }
-  m.asOn=iso2dn($('dReport').value)??todayDn(); DR_ACT=m;
+  m.asOn=iso2dn($('dReport').value)??todayDn();
+  let la=null; for(const r of ROWS){ const d=pd(g(r,'Last Action Date')); if(d!=null&&(la==null||d>la)) la=d; }
+  m.lastAction=la;
+  // a day is complete if it is before the CSV/report date, or the CSV already has activity on a later day
+  m.upto=Math.max(m.asOn-1, la!=null?la-1:-1e9);
+  DR_ACT=m; if($('drUpto')) $('drUpto').value=dn2iso(m.upto);
 }
 const actOf=(k,dn)=>DR_ACT?(DR_ACT[k].get(dn)||0):null;
+async function drSetUpto(){ if(!DR_ACT){ alert('Load the CSV first.'); return; } const v=iso2dn($('drUpto').value); if(v==null) return; DR_ACT.upto=v; await drSyncActuals(); }
 async function drAfterCsv(){
-  drBuildActuals(); if(!DR_ACT) return;
+  drBuildActuals(); if(!DR_ACT) return; await drSyncActuals(); }
+async function drSyncActuals(){
   const asOn=DR_ACT.asOn, asIso=dn2iso(asOn), upd=[];
   // refresh stored actuals for every reported day that is complete in this CSV (date before CSV date)
-  Object.values(DR).forEach(r=>{ const dn=iso2dn(r.date); if(dn==null||dn>=asOn) return;
+  Object.values(DR).forEach(r=>{ const dn=iso2dn(r.date); if(dn==null||dn>DR_ACT.upto) return;
     if(r.act_ason && iso2dn(r.act_ason)>asOn) return;          // never overwrite with an older CSV
     const nr={date:r.date,act_comm:actOf('comm',dn),act_vend:actOf('vend',dn),act_app:actOf('app',dn),act_ason:asIso};
     if(String(r.act_comm)!==String(nr.act_comm)||String(r.act_vend)!==String(nr.act_vend)||String(r.act_app)!==String(nr.act_app)||r.act_ason!==asIso) upd.push(nr); });
@@ -959,10 +967,10 @@ function drLoadForm(){
 function drSuggest(){
   const ids={comm:'sgComm',vend:'sgVend',app:'sgApp'};
   if(!DR_ACT){ Object.values(ids).forEach(i=>$(i).textContent='Load CSV to see suggestions from actual data.'); return; }
-  const d=iso2dn($('drDate').value||todayIso()), last=DR_ACT.asOn-1;
+  const d=iso2dn($('drDate').value||todayIso()), last=DR_ACT.upto;
   for(const [k,id] of Object.entries(ids)){
     let s=0,n=0; for(let x=last-6;x<=last;x++){ s+=actOf(k,x); n++; }
-    const wk=d-7<DR_ACT.asOn?actOf(k,d-7):null;
+    const wk=d-7<=DR_ACT.upto?actOf(k,d-7):null;
     $(id).textContent=`Actual last 7 days avg (to ${fmtD(last)}): ${Math.round(s/n)}`+(wk!=null?` · same day last week: ${wk}`:'');
   }
 }
@@ -976,7 +984,7 @@ async function drSaveReported(copy){
   const d=$('drDate').value; if(!d) return alert('Select report date');
   if(['drComm','drVend','drApp'].some(i=>$(i).value==='')) return alert('Enter all three figures');
   const r={date:d,rep_comm:+$('drComm').value,rep_vend:+$('drVend').value,rep_app:+$('drApp').value,remarks:$('drRem').value};
-  const dn=iso2dn(d); if(DR_ACT && dn<DR_ACT.asOn) Object.assign(r,{act_comm:actOf('comm',dn),act_vend:actOf('vend',dn),act_app:actOf('app',dn),act_ason:dn2iso(DR_ACT.asOn)});
+  const dn=iso2dn(d); if(DR_ACT && dn<=DR_ACT.upto) Object.assign(r,{act_comm:actOf('comm',dn),act_vend:actOf('vend',dn),act_app:actOf('app',dn),act_ason:dn2iso(DR_ACT.asOn)});
   if(copy){ try{ await navigator.clipboard.writeText(drMsgText()); }catch(e){ $('drMsgBox').select(); document.execCommand('copy'); } }
   $('drSaveMsg').textContent='Saving…';
   const ok=await drPost([r]);
@@ -989,7 +997,7 @@ function drWhatsApp(){ window.open('https://wa.me/?text='+encodeURIComponent(drM
 function drTable(){
   const from=iso2dn($('drFrom').value), to=iso2dn($('drTo').value);
   const dates=new Set(Object.keys(DR).filter(d=>{ const n=iso2dn(d); return n!=null&&(from==null||n>=from)&&(to==null||n<=to); }));
-  if(DR_ACT && from!=null){ for(let x=from;x<=Math.min(to??DR_ACT.asOn,DR_ACT.asOn-1);x++) dates.add(dn2iso(x)); }
+  if(DR_ACT && from!=null){ for(let x=from;x<=Math.min(to??DR_ACT.upto,DR_ACT.upto);x++) dates.add(dn2iso(x)); }
   const list=[...dates].sort();
   const T={}; DR_MET.forEach(([k])=>T[k]={r:0,a:0,ra:0,aa:0});
   let h=`<div class="wrap"><table class="rpt xt"><thead>
@@ -1000,17 +1008,17 @@ function drTable(){
     h+=`<tr><td class="c" data-t="s">${fmtD(dn)}</td>`;
     DR_MET.forEach(([k])=>{
       const rp=num(r['rep_'+k]); let ac=num(r['act_'+k]);
-      if(DR_ACT && dn<DR_ACT.asOn && (!r.act_ason || iso2dn(r.act_ason)<=DR_ACT.asOn)){ ac=actOf(k,dn); live=true; }
+      if(DR_ACT && dn<=DR_ACT.upto && (!r.act_ason || iso2dn(r.act_ason)<=DR_ACT.asOn)){ ac=actOf(k,dn); live=true; }
       const df=(rp!=null&&ac!=null)?ac-rp:null;
       if(rp!=null){ T[k].r+=rp; if(ac!=null){ T[k].ra+=rp; T[k].aa+=ac; } } if(ac!=null) T[k].a+=ac;
       h+=`<td class="n">${rp??''}</td><td class="n">${ac??''}</td><td class="n ${df==null?'':df<0?'neg':'pos'}">${df==null?'':(df>0?'+':'')+df}</td>`;
     });
     const ason=live?dn2iso(DR_ACT.asOn):r.act_ason;
-    h+=`<td class="c" data-t="s">${ason?fmtD(iso2dn(ason)):(DR_ACT&&dn>=DR_ACT.asOn?'awaiting CSV':'')}</td><td>${esc(r.remarks||'')}</td></tr>`;
+    h+=`<td class="c" data-t="s">${ason?fmtD(iso2dn(ason)):(DR_ACT&&dn>DR_ACT.upto?'not yet in CSV':'')}</td><td>${esc(r.remarks||'')}</td></tr>`;
   });
   h+=`<tr class="gt"><td>Total</td>${DR_MET.map(([k])=>{ const t=T[k], df=t.aa-t.ra; return `<td class="n">${t.r}</td><td class="n">${t.a}</td><td class="n">${t.ra?(df>0?'+':'')+df:''}</td>`; }).join('')}<td></td><td></td></tr>`;
   h+=`</tbody></table></div>`;
-  h+=`<div class="note">Diff in <span class="neg">red</span> = reported more than actual; <span class="pos">green</span> = actual equal or higher. Total Diff compares only days that have both figures. Actual for a day is taken from the latest CSV dated after that day (CSV of the same day is incomplete, so it shows "awaiting CSV"). Every newer CSV refreshes the stored actuals, because portal entries for a day keep coming in later.<br>
+  h+=`<div class="note">Diff in <span class="neg">red</span> = reported more than actual; <span class="pos">green</span> = actual equal or higher. Total Diff compares only days that have both figures. Actual for a day is counted once that day is complete in the CSV: before the CSV date, or the CSV already has activity on a later day (you can also move "Actuals counted up to"). Later days show "not yet in CSV". Every newer CSV refreshes the stored actuals, because portal entries for a day keep coming in later.<br>
     Actual definitions: (1) Initial Inspection Approval Date · (2) Initial Date of Vendor Selection by Consumer · (3) Initial Application Submission Date with Proposed Capacity ≤ ${$('capMax')?.value||2.18} kW.</div>`;
   $('drCmp').innerHTML=h;
 }
