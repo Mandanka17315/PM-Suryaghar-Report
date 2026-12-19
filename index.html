@@ -57,6 +57,7 @@ table.rpt td.b{font-weight:700}
 table.rpt tr.dt td{background:#DDEBF7;font-weight:700}
 table.rpt tr.cr td{font-weight:700}
 table.rpt td.k{cursor:pointer;color:#0b5394}
+table.rpt td.mob{cursor:pointer} table.rpt td.mob:hover{background:#fff8e1}
 table.rpt td.k:hover{background:#e3f0fc;text-decoration:underline}
 table.flt{border-collapse:collapse;font-size:13px;margin-bottom:8px}
 table.flt td{border:1px solid #8ea9c1;padding:3px 8px}
@@ -506,7 +507,7 @@ function buildBOM(){
     t+=`<tr><td class="c">${i+1}</td><td class="c" data-t="s">${fmtD(x.d)}</td><td data-t="s">${esc(g(r,'Application Number'))}</td><td data-t="s">${esc(consNo(r))}</td>
       <td>${esc(g(r,'Circle Name'))}</td><td>${esc(g(r,'Division Name'))}</td><td>${esc(g(r,'Sub-Division Name'))}</td><td>${esc(g(r,'Consumer Name'))}</td>
       <td data-t="s">${esc(g(r,'Mobile (Masked)'))}</td><td>${esc(g(r,'Vendor Name'))}</td>${mobTd(g(r,'Vendor Name'))}<td></td><td>${esc(x.sd2)}</td><td class="n">${x.days??''}</td><td>${x.days==null?'':slab(x.days)}</td></tr>`; });
-  t+='</tbody></table></div><div class="note">Vendor Mobile is taken from the Empanelled vendor list (matched on vendor name). The "Action" column is left blank for remarks.</div>';
+  t+='</tbody></table></div><div class="note">Vendor Mobile is taken from the Empanelled vendor list (matched on vendor name); click a mobile cell to add or correct a number. The "Action" column is left blank for remarks.</div>';
   $('sInsp').innerHTML=`<div class="toolbar"><b>${recs.length} applications pending for inspection</b></div>`+t;
 }
 
@@ -538,7 +539,9 @@ try{ const v=localStorage.getItem('pmsgy_vendors'); if(v){ const o=JSON.parse(v)
 const vNorm=s=>String(s||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
 const V_SUF=['PRIVATELIMITED','PVTLIMITED','PRIVATELTD','PVTLTD','LIMITED','LTD','LLP','OPC'];
 function vStrip(n){ let ch=true; while(ch){ ch=false; for(const s of V_SUF){ if(n.endsWith(s)&&n.length>s.length+2){ n=n.slice(0,-s.length); ch=true; } } } return n; }
-function vendorMobile(name){ const k=vNorm(name); if(!k) return ''; return VENDOR_MOBILE[k]||VENDOR_MOBILE[vStrip(k)]||''; }
+let VENDOR_OVR={}; try{ VENDOR_OVR=JSON.parse(localStorage.getItem('pmsgy_vendor_ovr')||'{}')||{}; }catch(e){}
+function setOvrFromRows(rows){ const o={}; (rows||[]).forEach(r=>{ const k=vNorm(r.name); if(k&&r.mobile) o[k]=String(r.mobile); }); VENDOR_OVR=o; try{ localStorage.setItem('pmsgy_vendor_ovr',JSON.stringify(o)); }catch(e){} }
+function vendorMobile(name){ const k=vNorm(name); if(!k) return ''; return VENDOR_OVR[k]||VENDOR_MOBILE[k]||VENDOR_MOBILE[vStrip(k)]||''; }
 function buildVendorMap(rows){   // rows: array of arrays incl. header
   const h=rows[0].map(x=>String(x||'').trim().toLowerCase());
   const iN=h.findIndex(x=>x==='vendor name'), iP=h.findIndex(x=>x.startsWith('contact')||x.includes('mobile')), iS=h.findIndex(x=>x.includes('status'));
@@ -555,10 +558,24 @@ function uploadVendorList(inp){ const f=inp.files[0]; if(!f) return; if(typeof X
     if(ROWS.length) runAll(); alert('Vendor list updated: '+Object.keys(M).length+' entries.'); }catch(e){ alert('Could not read vendor list: '+e.message); } });
   inp.value=''; }
 function resetVendorList(){ try{ localStorage.removeItem('pmsgy_vendors'); }catch(e){} VENDOR_MOBILE=VENDOR_MOBILE_DEFAULT; VENDOR_SRC='built-in list'; if(ROWS.length) runAll(); }
-const vendorTools=()=>`<span class="note" style="margin:0">Vendor mobile from: ${esc(VENDOR_SRC)}</span>
+const vendorTools=()=>`<span class="note" style="margin:0">Vendor mobile from: ${esc(VENDOR_SRC)} · click a mobile cell to add / edit</span>
   <button class="ghost" onclick="document.getElementById('vendF').click()">Update vendor list (.xlsx)</button>
   ${VENDOR_SRC==='built-in list'?'':'<button class="ghost" onclick="resetVendorList()">Use built-in list</button>'}`;
-const mobTd=v=>{ const m=vendorMobile(v); return `<td class="c mob" data-t="s">${m?esc(m):'<span style="color:#b0b8c2">–</span>'}</td>`; };
+const mobInner=v=>{ const m=vendorMobile(v); return m?esc(m):'<span style="color:#b0b8c2">–</span>'; };
+const mobTd=v=>`<td class="c mob" data-t="s" data-v="${esc(v)}" title="Click to add / edit this vendor's mobile">${mobInner(v)}</td>`;
+async function vendorsFetch(){ try{ const j=await (await fetch(drUrl()+(drUrl().includes('?')?'&':'?')+'action=vendors&t='+Date.now())).json(); if(j.ok&&j.vendors){ setOvrFromRows(j.vendors); refreshMobCells(); } }catch(e){} }
+function refreshMobCells(name){ document.querySelectorAll('td.mob').forEach(td=>{ if(!name||vNorm(td.dataset.v)===vNorm(name)) td.innerHTML=mobInner(td.dataset.v); }); }
+document.addEventListener('click',async e=>{
+  const td=e.target.closest('td.mob'); if(!td) return; const name=td.dataset.v; if(!name||name==='(blank)') return;
+  const cur=vendorMobile(name); const v=prompt(`Mobile number for\n${name}\n\n(leave blank to remove your entry; separate two numbers with " / ")`,cur);
+  if(v===null) return; const mob=v.trim();
+  if(mob && !/^[0-9+\-\s\/]{6,40}$/.test(mob)){ alert('Please enter digits only (two numbers can be separated by " / ").'); return; }
+  const key=officeKey(); if(!key){ alert('Enter and save the office key (top of the page) to save vendor numbers for everyone.'); return; }
+  td.innerHTML='saving…';
+  try{ const j=await (await fetch(drUrl(),{method:'POST',body:JSON.stringify({action:'setVendor',key,name,mobile:mob})})).json();
+    if(!j.ok) throw new Error(j.error||'bad response'); setOvrFromRows(j.vendors); refreshMobCells(name);
+  }catch(err){ refreshMobCells(name); alert('Could not save: '+err.message+'\nCheck the office key and that the updated Apps Script is deployed.'); }
+});
 function buildVendor(){
   const recs=instRecs(), colFn=r=>g(r,'Installation Status')||'(blank)';
   const cols=[...new Set(recs.map(colFn))].sort((a,b)=>a==='(blank)'?1:b==='(blank)'?-1:cmp(a,b));
@@ -923,6 +940,27 @@ function getData_(key) {
   return { ok: true, meta: publicMeta_(m), data: Utilities.base64Encode(bytes) };
 }
 
+/* ---------- vendor mobile numbers added from the page (tab "VendorMobile") ---------- */
+const VSHEET = 'VendorMobile';
+function vsheet_() {
+  const ss = SpreadsheetApp.getActive(); let s = ss.getSheetByName(VSHEET);
+  if (!s) { s = ss.insertSheet(VSHEET); s.getRange(1, 1, 1, 4).setValues([['Vendor Name', 'Mobile', 'Last Updated', 'Key']]).setFontWeight('bold').setBackground('#ddebf7'); s.setFrozenRows(1); s.getRange('B:B').setNumberFormat('@'); s.hideColumns(4); }
+  return s;
+}
+function vkey_(n) { return String(n || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); }
+function vendors_() { const v = vsheet_().getDataRange().getDisplayValues(); v.shift(); return v.filter(r => r[0] && r[1]).map(r => ({ name: r[0], mobile: r[1] })); }
+function setVendor_(b) {
+  if (!keyOk_(b.key)) return { ok: false, error: 'Wrong office key' };
+  const s = vsheet_(), k = vkey_(b.name); if (!k) return { ok: false, error: 'No vendor name' };
+  const v = s.getDataRange().getDisplayValues(); let row = 0;
+  for (let i = 1; i < v.length; i++) if (v[i][3] === k || vkey_(v[i][0]) === k) { row = i + 1; break; }
+  const mob = String(b.mobile || '').trim();
+  if (!mob) { if (row) s.deleteRow(row); return { ok: true, vendors: vendors_() }; }
+  const vals = [[b.name, mob, Utilities.formatDate(new Date(), 'Asia/Kolkata', 'dd-MM-yyyy HH:mm'), k]];
+  if (row) s.getRange(row, 1, 1, 4).setValues(vals); else s.appendRow(vals[0]);
+  return { ok: true, vendors: vendors_() };
+}
+
 /* Saves a PDF (sent as base64) into Drive folder "PMSGY Reports Backup" (kept for compatibility) */
 function savePdf_(body) {
   const folder = folder_(BACKUP_FOLDER);
@@ -934,6 +972,7 @@ function doGet(e) {
   const p = (e && e.parameter) || {};
   if (p.action === 'meta') return out_({ ok: true, meta: publicMeta_(meta_()) }, p.callback);
   if (p.action === 'data') return out_(getData_(p.key), p.callback);
+  if (p.action === 'vendors') return out_({ ok: true, vendors: vendors_() }, p.callback);
   return out_({ ok: true, rows: rows_() }, p.callback);
 }
 function doPost(e) {
@@ -941,6 +980,7 @@ function doPost(e) {
   try {
     const body = JSON.parse(e.postData.contents || '{}');
     if (body.action === 'saveData') return out_(saveData_(body));
+    if (body.action === 'setVendor') return out_(setVendor_(body));
     if (body.action === 'savePdf') return out_(savePdf_(body));
     const s = sheet_();
     const v = s.getDataRange().getDisplayValues();
@@ -1217,7 +1257,7 @@ function setOfficeKey(){ const v=$('offKey').value.trim(); lsSet(OK_KEY,v); $('o
   ['pBOM','pMIS','pStat','pRegT'].forEach(id=>{ const p=$(id); [...p.children].forEach(c=>c.classList.add('needcsv')); p.insertAdjacentHTML('afterbegin','<div class="nocsv">Load the portal CSV above to generate this report.</div>'); });
   drLoadForm(); drTable(); drFetch().then(()=>{ drLoadForm(); drTable(); });
   if(officeKey()) $('offKey').placeholder='Office key saved ✓';
-  dataRestore();
+  dataRestore(); vendorsFetch();
 })();
 </script>
 </body>
