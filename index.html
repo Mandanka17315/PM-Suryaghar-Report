@@ -107,10 +107,8 @@ td.pos{color:#2e7d32;font-weight:700} td.neg{color:#c00000;font-weight:700}
     </div>
     <div id="status">No file loaded.</div>
     <div class="toolbar" id="shareBar" style="margin-top:6px">
-      <span id="shareMsg" class="note" style="margin:0"></span>
-      <input type="password" id="offKey" placeholder="Office key" autocomplete="off" style="width:130px;padding:5px 7px;border:1px solid #c9d3de;border-radius:4px;font:inherit">
-      <button class="ghost" onclick="setOfficeKey()">Save key</button>
-      <button class="ghost" onclick="dataCheckServer(true)">⟳ Load latest shared data</button>
+      <span id="shareMsg" class="note" style="margin:0;flex:1"></span>
+      <a href="#" id="keyLink" onclick="askKey();return false" title="Office key (needed only to upload data or edit vendor numbers)" style="text-decoration:none;font-size:15px;opacity:.55">🔑</a>
     </div>
     <div class="toolbar needcsv" id="pdfBar">
       <button onclick="pdfDownload()">📄 All reports – one PDF</button>
@@ -582,11 +580,11 @@ document.addEventListener('click',async e=>{
   const cur=vendorMobile(name); const v=prompt(`Mobile number for\n${name}\n\n(leave blank to remove your entry; separate two numbers with " / ")`,cur);
   if(v===null) return; const mob=v.trim();
   if(mob && !/^[0-9+\-\s\/]{6,40}$/.test(mob)){ alert('Please enter digits only (two numbers can be separated by " / ").'); return; }
-  const key=officeKey(); if(!key){ alert('Enter and save the office key (top of the page) to save vendor numbers for everyone.'); return; }
+  const key=officeKey(); if(!key){ alert('Saving vendor numbers needs the office key – click the 🔑 at the top of the page.'); return; }
   td.innerHTML='saving…';
   try{ const j=await (await fetch(drUrl(),{method:'POST',body:JSON.stringify({action:'setVendor',key,name,mobile:mob})})).json();
     if(!j.ok) throw new Error(j.error||'bad response'); setOvrFromRows(j.vendors); refreshMobCells(name);
-  }catch(err){ refreshMobCells(name); alert('Could not save: '+err.message+'\nCheck the office key and that the updated Apps Script is deployed.'); }
+  }catch(err){ refreshMobCells(name); alert('Could not save: '+shortErr(err.message)); }
 });
 function buildVendor(){
   const recs=instRecs(), colFn=r=>g(r,'Installation Status')||'(blank)';
@@ -928,8 +926,9 @@ function exportModal(){
 <script type="text/plain" id="gasCode">/* PMSGY Report – Google Sheet / Drive store  (daily reporting + latest CSV data)
    1. Paste into Extensions › Apps Script of your Google Sheet (replace all old code).
    2. Change OFFICE_KEY below to your own secret word (share it only with people who may see consumer data).
-   3. Deploy › Manage deployments › Edit (pencil) › Who has access: Anyone › Version: New version › Deploy
-      (the URL stays the same; allow Google Drive access when asked). */
+   3. Select the function "setup" at the top of the editor and click Run › Review permissions › Allow (one time).
+   4. Deploy › Manage deployments › Edit (pencil) › Who has access: Anyone › Version: New version › Deploy
+      (the URL stays the same). */
 
 const OFFICE_KEY = 'SET-YOUR-KEY';          // <-- change this, e.g. 'bomc@2026'
 
@@ -961,6 +960,12 @@ function out_(obj, cb) {
   const t = JSON.stringify(obj);
   return cb ? ContentService.createTextOutput(cb + '(' + t + ')').setMimeType(ContentService.MimeType.JAVASCRIPT)
             : ContentService.createTextOutput(t).setMimeType(ContentService.MimeType.JSON);
+}
+/* RUN THIS ONCE from the editor (select "setup" in the function list › Run › Allow).
+   It asks Google for Sheet + Drive permission, which the web app needs to keep the shared CSV. */
+function setup() {
+  sheet_(); vsheet_(); folder_(DATA_FOLDER);
+  Logger.log('Setup done – now Deploy › Manage deployments › Edit › New version › Deploy');
 }
 function folder_(name) { const it = DriveApp.getFoldersByName(name); return it.hasNext() ? it.next() : DriveApp.createFolder(name); }
 
@@ -1281,14 +1286,14 @@ async function dataSaveAfterUpload(text,name){
   const stamp=Date.now(); CUR_STAMP=stamp; let blob;
   try{ blob=await gzipText(text); await idbSet('dataset',{name,stamp,blob}); }catch(e){ shareMsg('Could not save in this browser ('+esc(e.message)+').','err'); return; }
   const key=officeKey();
-  if(!key){ shareMsg('Saved in this browser – it reopens automatically. <b>Enter the office key</b> to also share this data with everyone who opens the page.'); return; }
+  if(!key){ shareMsg('Saved in this browser (only office-key holders can share data with everyone).'); return; }
   CUR_PUBLIC=false;
   shareMsg('Saved in this browser. Uploading shared copy…');
   try{ const pub=await blobToB64(await gzipText(publicCSV()));
     const res=await fetch(drUrl(),{method:'POST',body:JSON.stringify({action:'saveData',key,name,stamp,rows:ROWS.length,data:await blobToB64(blob),pub})}); const j=await res.json();
     if(!j.ok) throw new Error(j.error||'bad response');
     shareMsg(`Shared ✓ <b>${esc(name)}</b> (uploaded ${esc(j.meta.uploadedAt)}) – everyone opening the page now sees this data until the next upload.`,'ok');
-  }catch(e){ shareMsg('Saved in this browser, but the shared copy failed: '+esc(e.message)+'. Check the office key and that the updated Apps Script is deployed.','err'); }
+  }catch(e){ shareMsg('Saved here; shared copy not updated – '+esc(shortErr(e.message)),'err'); }
 }
 async function dataRestore(){
   try{ const loc=await idbGet('dataset');
@@ -1300,7 +1305,7 @@ async function dataRestore(){
 async function dataCheckServer(force){
   let meta=null; const base=drUrl()+(drUrl().includes('?')?'&':'?');
   try{ const j=await (await fetch(base+'action=meta&t='+Date.now())).json(); meta=j.meta||null; }
-  catch(e){ if(force) shareMsg('Shared copy could not be reached ('+esc(e.message)+').','err'); return; }
+  catch(e){ if(force) shareMsg('Shared copy could not be reached.','err'); return; }
   if(!meta){ if(force||!CUR_STAMP) shareMsg(CUR_STAMP?$('shareMsg').innerHTML:'No shared data yet – upload the portal CSV.'); return; }
   const key=officeKey(), wantFull=!!key;
   // up to date? (a key holder who only has the public copy gets the full one)
@@ -1313,10 +1318,13 @@ async function dataCheckServer(force){
     const blob=await b64ToBlob(j.data), t=await gunzipBlob(blob);
     loadText(t,j.meta.name); CUR_STAMP=+j.meta.stamp; CUR_PUBLIC=pub; try{ await idbSet('dataset',{name:j.meta.name,stamp:+j.meta.stamp,blob,pub}); }catch(e){}
     shareMsg(`Showing latest shared data <b>${esc(j.meta.name)}</b> (uploaded ${esc(j.meta.uploadedAt)}) ✓`+(pub?' <span style="color:#5d6b7a">– consumer names, mobiles &amp; loan details are hidden; office key shows them.</span>':''),'ok');
-  }catch(e){ shareMsg('Could not load shared data: '+esc(e.message),'err'); if(!ROWS.length) setStatus('No file loaded.'); }
+  }catch(e){ shareMsg('Could not load shared data – '+esc(shortErr(e.message)),'err'); if(!ROWS.length) setStatus('No file loaded.'); }
 }
-function setOfficeKey(){ const v=$('offKey').value.trim(); lsSet(OK_KEY,v); $('offKey').value=''; $('offKey').placeholder=v?'Office key saved ✓':'Office key';
-  if(v) dataCheckServer(true); else shareMsg('Office key removed from this browser.'); }
+function askKey(){ const v=prompt('Office key – needed only on computers that upload data or edit vendor numbers.\n'+(officeKey()?'(A key is already saved here. Leave blank and press OK to remove it.)':''),''); if(v===null) return;
+  lsSet(OK_KEY,v.trim()); keyIcon(); if(v.trim()) dataCheckServer(true); else shareMsg('Office key removed from this browser.'); }
+function keyIcon(){ const k=$('keyLink'); if(k) k.style.opacity=officeKey()?'.9':'.55'; }
+function shortErr(m){ m=String(m||''); if(/permission to call DriveApp|auth\/drive/i.test(m)) return 'Google Drive permission not given to the Apps Script yet (run "setup" once in Apps Script).';
+  if(/Wrong office key/i.test(m)) return 'office key not accepted (click 🔑 to re-enter).'; return m.split(/\. |\n/)[0].slice(0,140); }
 
 /* ---- init ---- */
 (function drInit(){
@@ -1326,7 +1334,7 @@ function setOfficeKey(){ const v=$('offKey').value.trim(); lsSet(OK_KEY,v); $('o
   const t=todayIso(); $('drDate').value=t; $('drTo').value=t; $('drFrom').value=t.slice(0,8)+'01';
   ['pBOM','pMIS','pVend','pStat','pRegT'].forEach(id=>{ const p=$(id); [...p.children].forEach(c=>c.classList.add('needcsv')); p.insertAdjacentHTML('afterbegin','<div class="nocsv">Load the portal CSV above to generate this report.</div>'); });
   drLoadForm(); drTable(); drFetch().then(()=>{ drLoadForm(); drTable(); });
-  if(officeKey()) $('offKey').placeholder='Office key saved ✓';
+  keyIcon();
   dataRestore(); vendorsFetch();
 })();
 </script>
