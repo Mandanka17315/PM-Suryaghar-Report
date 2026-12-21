@@ -138,6 +138,7 @@ td.pos{color:#2e7d32;font-weight:700} td.neg{color:#c00000;font-weight:700}
     <div class="tabs">
       <div class="tab on" data-p="pBOM">BOM Solar Pendency</div>
       <div class="tab" data-p="pMIS">MIS Summary</div>
+      <div class="tab" data-p="pVend">Vendor</div>
       <div class="tab" data-p="pStat">Status Report</div>
       <div class="tab" data-p="pRegT">Registration</div>
       <div class="tab" data-p="pDaily">Daily Reporting</div>
@@ -251,16 +252,29 @@ td.pos{color:#2e7d32;font-weight:700} td.neg{color:#c00000;font-weight:700}
       <div class="sec on" id="sStat"></div>
     </div>
 
+    <div class="panel" id="pVend">
+      <div class="subtabs">
+        <div class="st on" data-s="sVendor">Installation Status – Vendor Wise</div>
+        <div class="st" data-s="sLoan">Loan Status – Vendor Wise</div>
+        <div class="st" data-s="sAge">Vendor Ageing</div>
+      </div>
+      <div class="toolbar">
+        <button onclick="exportVend()">⬇ Download Vendor Reports (.xlsx)</button>
+        <button class="ghost" onclick="window.print()">🖨 Print current sheet</button>
+      </div>
+      <div class="sec on" id="sVendor"></div>
+      <div class="sec" id="sLoan"></div>
+      <div class="sec" id="sAge"></div>
+    </div>
+
     <div class="panel" id="pMIS">
       <div class="subtabs">
         <div class="st on" data-s="sRWA">RWA</div>
         <div class="st" data-s="sReturn">Return</div>
         <div class="st" data-s="sInst">Installation</div>
         <div class="st" data-s="sInstSt">Installation Status</div>
-        <div class="st" data-s="sVendor">Vendor Wise</div>
         <div class="st" data-s="sVsel">Sheet1 (Vendor Selected)</div>
         <div class="st" data-s="sInspAp">Inspection Approved</div>
-        <div class="st" data-s="sAge">Vendor Ageing</div>
       </div>
       <div class="toolbar">
         <button onclick="exportMIS()">⬇ Download MIS Summary (.xlsx)</button>
@@ -270,10 +284,8 @@ td.pos{color:#2e7d32;font-weight:700} td.neg{color:#c00000;font-weight:700}
       <div class="sec" id="sReturn"></div>
       <div class="sec" id="sInst"></div>
       <div class="sec" id="sInstSt"></div>
-      <div class="sec" id="sVendor"></div>
       <div class="sec" id="sVsel"></div>
       <div class="sec" id="sInspAp"></div>
-      <div class="sec" id="sAge"></div>
     </div>
   </div>
 </main>
@@ -457,7 +469,7 @@ function pivotDivSub(recs, colFn, opts={}){
 /* ================= REPORTS ================= */
 function runAll(){
   REG=[];
-  buildBOM(); buildRWA(); buildReturn(); buildInst(); buildInstSt(); buildVendor(); buildVsel(); buildInspAp(); buildReg(); buildAge(); buildStatus(); naInit();
+  buildBOM(); buildRWA(); buildReturn(); buildInst(); buildInstSt(); buildVendor(); buildVsel(); buildInspAp(); buildReg(); buildAge(); buildLoan(); buildStatus(); naInit();
   document.body.classList.add('loaded'); drAfterCsv();
 }
 
@@ -655,6 +667,38 @@ const AGE_BUCKETS=['A-Within 1 Month','B-Between 1 to 3 Month','C-Between 3 to 6
 function monthsBack(dn,k){ const x=new Date(dn*864e5); const y=x.getUTCFullYear(), m=x.getUTCMonth()-k, d=x.getUTCDate();
   const last=new Date(Date.UTC(y,m+1,0)).getUTCDate(); return Date.UTC(y,m,Math.min(d,last))/864e5; }
 let AGE_DIV='';
+/* ---- Loan status vendor wise (Installation + Upload Agreement) ---- */
+const LOAN_DISB=['Disbursed','Completed','Partial Disburse'], LOAN_PEND=['Initiated','Sanctioned','Hold'];
+let LOAN_DIV='';
+function loanCat(r){ const av=norm(g(r,'Loan Availed or Not'))==='yes', st=g(r,'Loan Application Status');
+  if(!av) return 'no'; if(LOAN_DISB.includes(st)) return 'disb'; if(LOAN_PEND.includes(st)) return 'pend'; return 'oth'; }
+function buildLoan(){
+  const base=instRecs().map(r=>({r,c:loanCat(r),div:g(r,'Division Name')||'(blank)'}));
+  const divs=[...new Set(base.map(x=>x.div))].sort(cmp); if(LOAN_DIV && !divs.includes(LOAN_DIV)) LOAN_DIV='';
+  const recs=base.filter(x=>!LOAN_DIV||x.div===LOAN_DIV), hasOth=recs.some(x=>x.c==='oth');
+  const vm=new Map(); recs.forEach(x=>{ const v=gRaw(x.r,'Vendor Name').trim()||'(blank)'; if(!vm.has(v)) vm.set(v,[]); vm.get(v).push(x); });
+  const vs=[...vm.keys()].sort((a,b)=>vm.get(b).length-vm.get(a).length || cmp(a,b));
+  const L=(list,c)=>list.filter(x=>c.includes(x.c)).map(x=>x.r);
+  const pctD=list=>{ const a=L(list,['disb','pend','oth']).length; return a?(L(list,['disb']).length/a*100).toFixed(1)+'%':''; };
+  const rowCells=list=>cell(L(list,['no']))+cell(L(list,['disb']),'n b')+cell(L(list,['pend']))+(hasOth?cell(L(list,['oth'])):'')+cell(L(list,['disb','pend','oth']),'n b')+`<td class="n">${pctD(list)}</td>`+cell(list.map(x=>x.r),'n b');
+  let h=fltTable([['Current Stage',INST_STAGES.join(', ')],['Division',LOAN_DIV||'All']]);
+  h+=`<div class="toolbar">Division: <select onchange="LOAN_DIV=this.value;buildLoan()"><option value="">All divisions</option>${divs.map(d=>`<option${d===LOAN_DIV?' selected':''}>${esc(d)}</option>`).join('')}</select>
+    <input class="search" placeholder="Search vendor / mobile…" oninput="filterRows(this,'loanT')"> <span class="note">${vs.length} vendors</span> ${vendorTools()}</div>`;
+  h+=`<div class="wrap"><table class="rpt xt" id="loanT"><thead>
+    <tr><th rowspan="2">Sr</th><th rowspan="2">Vendor Name</th><th rowspan="2">Vendor Mobile</th><th rowspan="2" class="wh">Loan Not Availed</th><th colspan="${hasOth?5:4}">Loan Availed</th><th rowspan="2">Grand Total</th></tr>
+    <tr><th class="wh">Disbursed</th><th class="wh">Not yet Disbursed</th>${hasOth?'<th class="wh">Other / Blank Status</th>':''}<th class="wh">Total Loan Availed</th><th class="wh">% Disbursed</th></tr></thead><tbody>`;
+  vs.forEach((v,i)=>{ h+=`<tr><td class="c">${i+1}</td><td>${esc(v)}</td>${mobTd(v)}${rowCells(vm.get(v))}</tr>`; });
+  h+=`<tr class="gt"><td colspan="3">Grand Total</td>${rowCells(recs)}</tr></tbody></table></div>`;
+  // status breakdown
+  const sts=[...new Set(recs.map(x=>g(x.r,'Loan Application Status')||'(blank)'))].sort((a,b)=>a==='(blank)'?1:b==='(blank)'?-1:cmp(a,b));
+  const byAv=(av,st)=>recs.filter(x=>(norm(g(x.r,'Loan Availed or Not'))==='yes')===av && (g(x.r,'Loan Application Status')||'(blank)')===st).map(x=>x.r);
+  h+=`<div class="toolbar" style="margin-top:14px"><b>Loan Application Status – breakdown</b></div><div class="wrap"><table class="rpt xt"><thead><tr><th>Loan Application Status</th><th>Group</th><th>Loan Availed = Yes</th><th>Loan Availed = No</th><th>Total</th></tr></thead><tbody>`;
+  sts.forEach(st=>{ const grp=LOAN_DISB.includes(st)?'Disbursed':LOAN_PEND.includes(st)?'Not yet Disbursed':'—';
+    h+=`<tr><td>${esc(st)}</td><td>${grp}</td>${cell(byAv(true,st))}${cell(byAv(false,st))}${cell(recs.filter(x=>(g(x.r,'Loan Application Status')||'(blank)')===st).map(x=>x.r),'n b')}</tr>`; });
+  h+=`</tbody></table></div>`;
+  h+=`<div class="note">Applications at Current Stage <b>Installation</b> or <b>Upload Agreement</b>. Loan Availed = column "Loan Availed or Not". <b>Disbursed</b> = Loan Application Status Disbursed, Completed or Partial Disburse; <b>Not yet Disbursed</b> = Initiated, Sanctioned or Hold. "Loan Not Availed" includes applications whose loan was rejected or expired (see breakdown). Click any number to see the applications.</div>`;
+  $('sLoan').innerHTML=h;
+}
 function buildAge(){
   const rep=iso2dn($('dReport').value)??todayDn();
   const b1=monthsBack(rep,1), b3=monthsBack(rep,3), b6=monthsBack(rep,6), b12=monthsBack(rep,12);
@@ -863,9 +907,12 @@ function exportRegT(){ if(!needXLSX()) return; const wb=XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb,sheetFromSection('sReg'),'Registration');
   XLSX.utils.book_append_sheet(wb,sheetFromSection('sNew'),'New App upto 2.18 KW');
   XLSX.writeFile(wb,`Registration_${stamp()}.xlsx`); }
+function exportVend(){ if(!needXLSX()) return; const wb=XLSX.utils.book_new();
+  [['sVendor','Installation Status Vendor'],['sLoan','Loan Status Vendor'],['sAge','Vendor Ageing']].forEach(([id,n])=>XLSX.utils.book_append_sheet(wb,sheetFromSection(id),n));
+  XLSX.writeFile(wb,`Vendor_Reports_${stamp()}.xlsx`); }
 function exportMIS(){
   if(!needXLSX()) return; const wb=XLSX.utils.book_new();
-  [['sRWA','RWA'],['sReturn','Return'],['sInst','Installation'],['sInstSt','Installation Status'],['sVendor','Vendor Wise'],['sVsel','Sheet1'],['sInspAp','Inspection Approved'],['sAge','Vendor Ageing']]
+  [['sRWA','RWA'],['sReturn','Return'],['sInst','Installation'],['sInstSt','Installation Status'],['sVsel','Sheet1'],['sInspAp','Inspection Approved']]
     .forEach(([id,n])=>XLSX.utils.book_append_sheet(wb,sheetFromSection(id),n));
   XLSX.writeFile(wb,`MIS_Summary_${stamp()}.xlsx`);
 }
@@ -925,10 +972,12 @@ function saveData_(b) {
   if (OFFICE_KEY === 'SET-YOUR-KEY') return { ok: false, error: 'Office key not set in Apps Script (change OFFICE_KEY and redeploy)' };
   if (!keyOk_(b.key)) return { ok: false, error: 'Wrong office key' };
   const bytes = Utilities.base64Decode(b.data);
-  const f = folder_(DATA_FOLDER).createFile(Utilities.newBlob(bytes, 'application/gzip', (b.name || 'data.csv') + '.gz'));
+  const folder = folder_(DATA_FOLDER);
+  const f = folder.createFile(Utilities.newBlob(bytes, 'application/gzip', (b.name || 'data.csv') + '.gz'));
+  const pf = b.pub ? folder.createFile(Utilities.newBlob(Utilities.base64Decode(b.pub), 'application/gzip', (b.name || 'data.csv') + '.public.gz')) : null;
   const old = meta_();
-  if (old && old.fileId) { try { DriveApp.getFileById(old.fileId).setTrashed(true); } catch (e) {} }
-  const m = { name: b.name, stamp: Number(b.stamp) || Date.now(), rows: b.rows, size: bytes.length, fileId: f.getId(),
+  if (old) [old.fileId, old.pubId].forEach(id => { if (id) try { DriveApp.getFileById(id).setTrashed(true); } catch (e) {} });
+  const m = { name: b.name, stamp: Number(b.stamp) || Date.now(), rows: b.rows, size: bytes.length, fileId: f.getId(), pubId: pf ? pf.getId() : '',
               uploadedAt: Utilities.formatDate(new Date(), 'Asia/Kolkata', 'dd-MM-yyyy HH:mm') };
   PropertiesService.getScriptProperties().setProperty('dataMeta', JSON.stringify(m));
   return { ok: true, meta: publicMeta_(m) };
@@ -961,6 +1010,13 @@ function setVendor_(b) {
   return { ok: true, vendors: vendors_() };
 }
 
+/* copy with consumers' personal details removed – readable by anyone, no key needed */
+function getPublic_() {
+  const m = meta_(); if (!m) return { ok: true, meta: null };
+  if (!m.pubId) return { ok: false, error: 'No public copy yet – upload the CSV once more' };
+  return { ok: true, meta: publicMeta_(m), data: Utilities.base64Encode(DriveApp.getFileById(m.pubId).getBlob().getBytes()) };
+}
+
 /* Saves a PDF (sent as base64) into Drive folder "PMSGY Reports Backup" (kept for compatibility) */
 function savePdf_(body) {
   const folder = folder_(BACKUP_FOLDER);
@@ -972,6 +1028,7 @@ function doGet(e) {
   const p = (e && e.parameter) || {};
   if (p.action === 'meta') return out_({ ok: true, meta: publicMeta_(meta_()) }, p.callback);
   if (p.action === 'data') return out_(getData_(p.key), p.callback);
+  if (p.action === 'public') return out_(getPublic_(), p.callback);
   if (p.action === 'vendors') return out_({ ok: true, vendors: vendors_() }, p.callback);
   return out_({ ok: true, rows: rows_() }, p.callback);
 }
@@ -1197,7 +1254,16 @@ function pdfBuild(){
 const pdfName=()=>{ const t=new Date(); return `PMSGY_Reports_BOMC_${stamp()}_${String(t.getHours()).padStart(2,'0')}${String(t.getMinutes()).padStart(2,'0')}.pdf`; };
 function pdfDownload(){ try{ $('pdfMsg').textContent='Building PDF…'; setTimeout(()=>{ try{ pdfBuild().save(pdfName()); $('pdfMsg').textContent='PDF downloaded.'; }catch(e){ $('pdfMsg').textContent=e.message; } },30); }catch(e){ alert(e.message); } }
 /* ================= KEEP LATEST CSV LIVE (browser + shared Google Drive copy) ================= */
-let CUR_STAMP=0;
+let CUR_STAMP=0, CUR_PUBLIC=false;
+const PII_COLS=['Consumer Name','Email (Masked)','Mobile (Masked)','Latitude','Longitude','Consumer Remarks','Inspecting Officer Remarks','UTR Number',
+  'Loan Application Number','Loan Bank Account Ifsc Code','Sanctioned Amount (INR)','Outstanding Amount (INR)','EMI (INR)','Processing Fees (INR)','Rate of Interest (%)','Tenure (Months)',
+  'Disbursement Tranche 1 Amount (INR)','Disbursement Tranche 1 Transaction No','Disbursement Tranche 2 Amount (INR)','Disbursement Tranche 2 Transaction No'];
+function publicCSV(){
+  const blank=new Set(PII_COLS.map(c=>C[norm(c)]).filter(i=>i!=null));
+  const q=v=>{ v=String(v??''); return /[",\r\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v; };
+  const out=[HEAD.map(q).join(',')]; for(const r of ROWS) out.push(r.map((v,i)=>blank.has(i)?'':q(v)).join(','));
+  return out.join('\r\n');
+}
 const OK_KEY='pmsgy_office_key';
 const officeKey=()=>lsGet(OK_KEY,'').trim();
 function shareMsg(html,cls){ const e=$('shareMsg'); e.innerHTML=html; e.style.color=cls==='err'?'#c62828':cls==='ok'?'#2e7d32':''; }
@@ -1216,33 +1282,37 @@ async function dataSaveAfterUpload(text,name){
   try{ blob=await gzipText(text); await idbSet('dataset',{name,stamp,blob}); }catch(e){ shareMsg('Could not save in this browser ('+esc(e.message)+').','err'); return; }
   const key=officeKey();
   if(!key){ shareMsg('Saved in this browser – it reopens automatically. <b>Enter the office key</b> to also share this data with everyone who opens the page.'); return; }
+  CUR_PUBLIC=false;
   shareMsg('Saved in this browser. Uploading shared copy…');
-  try{ const res=await fetch(drUrl(),{method:'POST',body:JSON.stringify({action:'saveData',key,name,stamp,rows:ROWS.length,data:await blobToB64(blob)})}); const j=await res.json();
+  try{ const pub=await blobToB64(await gzipText(publicCSV()));
+    const res=await fetch(drUrl(),{method:'POST',body:JSON.stringify({action:'saveData',key,name,stamp,rows:ROWS.length,data:await blobToB64(blob),pub})}); const j=await res.json();
     if(!j.ok) throw new Error(j.error||'bad response');
-    shareMsg(`Shared ✓ <b>${esc(name)}</b> (uploaded ${esc(j.meta.uploadedAt)}) – everyone with the office key sees this data until the next upload.`,'ok');
+    shareMsg(`Shared ✓ <b>${esc(name)}</b> (uploaded ${esc(j.meta.uploadedAt)}) – everyone opening the page now sees this data until the next upload.`,'ok');
   }catch(e){ shareMsg('Saved in this browser, but the shared copy failed: '+esc(e.message)+'. Check the office key and that the updated Apps Script is deployed.','err'); }
 }
 async function dataRestore(){
   try{ const loc=await idbGet('dataset');
     if(loc&&loc.blob){ setStatus('Opening saved data '+loc.name+' …'); const t=await gunzipBlob(loc.blob); loadText(t,loc.name); CUR_STAMP=loc.stamp||0;
-      shareMsg(`Showing saved data <b>${esc(loc.name)}</b> (uploaded ${stampTxt(loc.stamp)}). Upload a new CSV to replace it.`); }
+      CUR_PUBLIC=!!loc.pub; shareMsg(`Showing saved data <b>${esc(loc.name)}</b> (uploaded ${stampTxt(loc.stamp)})${loc.pub?' – personal details hidden':''}. Upload a new CSV to replace it.`); }
   }catch(e){ console.warn('restore failed',e); }
   dataCheckServer(false);
 }
 async function dataCheckServer(force){
-  let meta=null;
-  try{ const j=await (await fetch(drUrl()+(drUrl().includes('?')?'&':'?')+'action=meta&t='+Date.now())).json(); meta=j.meta||null; }
+  let meta=null; const base=drUrl()+(drUrl().includes('?')?'&':'?');
+  try{ const j=await (await fetch(base+'action=meta&t='+Date.now())).json(); meta=j.meta||null; }
   catch(e){ if(force) shareMsg('Shared copy could not be reached ('+esc(e.message)+').','err'); return; }
   if(!meta){ if(force||!CUR_STAMP) shareMsg(CUR_STAMP?$('shareMsg').innerHTML:'No shared data yet – upload the portal CSV.'); return; }
-  if(!force && CUR_STAMP && +meta.stamp<=CUR_STAMP){ if(+meta.stamp===CUR_STAMP) shareMsg(`Showing latest data <b>${esc(meta.name)}</b> (uploaded ${esc(meta.uploadedAt)}) ✓`,'ok'); return; }
-  const key=officeKey();
-  if(!key){ shareMsg(`Latest shared data: <b>${esc(meta.name)}</b> (uploaded ${esc(meta.uploadedAt)}). Enter the <b>office key</b> to load it.`); return; }
+  const key=officeKey(), wantFull=!!key;
+  // up to date? (a key holder who only has the public copy gets the full one)
+  if(!force && CUR_STAMP && +meta.stamp<=CUR_STAMP && !(wantFull && CUR_PUBLIC)){ if(+meta.stamp===CUR_STAMP) shareMsg(`Showing latest data <b>${esc(meta.name)}</b> (uploaded ${esc(meta.uploadedAt)})${CUR_PUBLIC?' – consumer personal details hidden':''} ✓`,'ok'); return; }
   shareMsg('Loading latest shared data '+esc(meta.name)+' …'); setStatus('Downloading shared data '+meta.name+' …');
-  try{ const j=await (await fetch(drUrl()+(drUrl().includes('?')?'&':'?')+'action=data&key='+encodeURIComponent(key)+'&t='+Date.now())).json();
+  try{ let j=await (await fetch(base+(wantFull?'action=data&key='+encodeURIComponent(key):'action=public')+'&t='+Date.now())).json();
+    let pub=!wantFull;
+    if(!j.ok && wantFull){ j=await (await fetch(base+'action=public&t='+Date.now())).json(); pub=true; }   // wrong key → public copy
     if(!j.ok) throw new Error(j.error||'bad response'); if(!j.data) throw new Error('no data');
     const blob=await b64ToBlob(j.data), t=await gunzipBlob(blob);
-    loadText(t,j.meta.name); CUR_STAMP=+j.meta.stamp; try{ await idbSet('dataset',{name:j.meta.name,stamp:+j.meta.stamp,blob}); }catch(e){}
-    shareMsg(`Showing latest shared data <b>${esc(j.meta.name)}</b> (uploaded ${esc(j.meta.uploadedAt)}) ✓`,'ok');
+    loadText(t,j.meta.name); CUR_STAMP=+j.meta.stamp; CUR_PUBLIC=pub; try{ await idbSet('dataset',{name:j.meta.name,stamp:+j.meta.stamp,blob,pub}); }catch(e){}
+    shareMsg(`Showing latest shared data <b>${esc(j.meta.name)}</b> (uploaded ${esc(j.meta.uploadedAt)}) ✓`+(pub?' <span style="color:#5d6b7a">– consumer names, mobiles &amp; loan details are hidden; office key shows them.</span>':''),'ok');
   }catch(e){ shareMsg('Could not load shared data: '+esc(e.message),'err'); if(!ROWS.length) setStatus('No file loaded.'); }
 }
 function setOfficeKey(){ const v=$('offKey').value.trim(); lsSet(OK_KEY,v); $('offKey').value=''; $('offKey').placeholder=v?'Office key saved ✓':'Office key';
@@ -1254,7 +1324,7 @@ function setOfficeKey(){ const v=$('offKey').value.trim(); lsSet(OK_KEY,v); $('o
   $('gasCodeView').textContent=$('gasCode').textContent;
   $('drUrl').value=drUrl();
   const t=todayIso(); $('drDate').value=t; $('drTo').value=t; $('drFrom').value=t.slice(0,8)+'01';
-  ['pBOM','pMIS','pStat','pRegT'].forEach(id=>{ const p=$(id); [...p.children].forEach(c=>c.classList.add('needcsv')); p.insertAdjacentHTML('afterbegin','<div class="nocsv">Load the portal CSV above to generate this report.</div>'); });
+  ['pBOM','pMIS','pVend','pStat','pRegT'].forEach(id=>{ const p=$(id); [...p.children].forEach(c=>c.classList.add('needcsv')); p.insertAdjacentHTML('afterbegin','<div class="nocsv">Load the portal CSV above to generate this report.</div>'); });
   drLoadForm(); drTable(); drFetch().then(()=>{ drLoadForm(); drTable(); });
   if(officeKey()) $('offKey').placeholder='Office key saved ✓';
   dataRestore(); vendorsFetch();
