@@ -7,117 +7,310 @@
 <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
+/* =====================================================================
+   PMSGY Report – Enterprise dashboard theme
+   (all class names used by the report engine are kept)
+   ===================================================================== */
 :root{
-  --ink:#1b2430; --muted:#5d6b7a; --line:#c9d3de; --bg:#eef2f6; --card:#fff;
-  --hdr:#1f4e79; --hdr2:#2e75b6; --sub:#ddebf7; --tot:#fff2cc; --gt:#f8cbad; --acc:#c55a11;
+  --navy:#172554; --blue:#2563EB; --blue-50:#EFF6FF; --blue-100:#DBEAFE; --blue-700:#1D4ED8;
+  --bg:#F8FAFC; --card:#FFFFFF; --ink:#0F172A; --muted:#64748B; --faint:#94A3B8; --line:#E2E8F0; --line-2:#CBD5E1;
+  --ok:#16A34A; --warn:#D97706; --danger:#DC2626; --info:#0284C7;
+  --r-sm:6px; --r:8px; --r-lg:12px;
+  --sh-1:0 1px 2px rgba(15,23,42,.05); --sh-2:0 1px 3px rgba(15,23,42,.06),0 1px 2px rgba(15,23,42,.04); --sh-3:0 10px 30px rgba(15,23,42,.12);
+  --sb-w:248px; --sb-w-col:68px; --top-h:60px; --ctl-h:36px;
+  /* legacy names kept for inline styles inside reports */
+  --hdr:var(--navy); --hdr2:var(--blue); --sub:var(--blue-50);
 }
 *{box-sizing:border-box}
-body{margin:0;font-family:"Segoe UI",Calibri,Arial,sans-serif;color:var(--ink);background:var(--bg);font-size:14px}
-header{background:var(--hdr);color:#fff;padding:14px 20px;display:flex;align-items:center;gap:16px;flex-wrap:wrap}
-header h1{font-size:19px;margin:0;font-weight:600}
-header .by{font-size:12px;opacity:.8}
-main{padding:16px 20px;max-width:1500px;margin:0 auto}
-.card{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:14px 16px;margin-bottom:14px}
-#drop{border:2px dashed var(--hdr2);border-radius:6px;padding:22px;text-align:center;cursor:pointer;background:#f7fbff}
-#drop.over{background:#e3f0fc}
-#drop b{color:var(--hdr)}
+html,body{height:100%}
+body{margin:0;font-family:Inter,"Segoe UI",system-ui,-apple-system,Arial,sans-serif;font-size:14px;line-height:1.45;color:var(--ink);background:var(--bg);-webkit-font-smoothing:antialiased}
+a{color:var(--blue)}
+svg.i{width:18px;height:18px;flex:none;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+svg.i.sm{width:15px;height:15px}
+
+/* ---------- Sidebar ---------- */
+#sidebar{position:fixed;inset:0 auto 0 0;width:var(--sb-w);background:#fff;border-right:1px solid var(--line);display:flex;flex-direction:column;z-index:30;transition:width .18s ease,transform .2s ease}
+.brand{display:flex;align-items:center;gap:10px;height:var(--top-h);padding:0 16px;border-bottom:1px solid var(--line);white-space:nowrap;overflow:hidden}
+.brand .logo{width:32px;height:32px;border-radius:8px;background:var(--navy);color:#FBBF24;display:grid;place-items:center;flex:none}
+.brand .logo svg{width:19px;height:19px}
+.bname{font-weight:700;font-size:14px;letter-spacing:-.01em}
+.bsub{font-size:11.5px;color:var(--muted)}
+#sidebar nav{flex:1;overflow-y:auto;padding:12px 10px}
+.navgrp{font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--faint);padding:14px 10px 6px;white-space:nowrap;overflow:hidden}
+.navgrp:first-child{padding-top:4px}
+#sidebar .tab{display:flex;align-items:center;gap:11px;height:38px;padding:0 10px;margin:2px 0;border-radius:var(--r);color:#334155;font-weight:500;cursor:pointer;white-space:nowrap;overflow:hidden;transition:background .12s,color .12s;user-select:none}
+#sidebar .tab:hover{background:#F1F5F9;color:var(--ink)}
+#sidebar .tab.on{background:var(--blue-50);color:var(--blue-700);font-weight:600}
+#sidebar .tab.on svg{color:var(--blue)}
+#sidebar .tab svg{color:#64748B}
+.sbfoot{border-top:1px solid var(--line);padding:10px;display:flex;align-items:center;gap:8px}
+.sbfoot .by{font-size:11.5px;color:var(--faint);white-space:nowrap;overflow:hidden;flex:1;padding-left:4px}
+body.sb-col #sidebar{width:var(--sb-w-col)}
+body.sb-col .brand .txt,body.sb-col #sidebar .tab span,body.sb-col .navgrp,body.sb-col .sbfoot .by{display:none}
+body.sb-col #sidebar .tab{justify-content:center;padding:0}
+body.sb-col .navgrp+.tab{margin-top:10px}
+body.sb-col #sbToggle svg{transform:rotate(180deg)}
+#scrim{display:none}
+
+/* ---------- Shell ---------- */
+#shell{margin-left:var(--sb-w);min-height:100%;transition:margin-left .18s ease}
+body.sb-col #shell{margin-left:var(--sb-w-col)}
+header.topbar{position:sticky;top:0;z-index:20;height:var(--top-h);background:rgba(255,255,255,.92);backdrop-filter:saturate(1.4) blur(6px);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:14px;padding:0 24px}
+.crumb{font-size:12px;color:var(--faint);line-height:1.2}
+#pgTitle{font-size:16px;font-weight:650;letter-spacing:-.01em;line-height:1.25}
+.tb-right{margin-left:auto;display:flex;align-items:center;gap:8px}
+.chip{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;border:1px solid var(--line);border-radius:999px;font-size:12.5px;color:var(--muted);background:#fff;white-space:nowrap}
+.chip .dot{width:7px;height:7px;border-radius:50%;background:var(--faint)}
+.chip.live .dot{background:var(--ok);box-shadow:0 0 0 3px rgba(22,163,74,.15)}
+#mnav{display:none}
+main{padding:22px 24px 40px;max-width:1560px}
+.pagehead{display:flex;align-items:flex-end;gap:12px;margin:0 0 16px}
+.pagehead h2{margin:0;font-size:22px;font-weight:700;letter-spacing:-.02em}
+.pagehead p{margin:3px 0 0;color:var(--muted);font-size:13.5px}
+
+/* ---------- Cards ---------- */
+.card,.dcard{background:var(--card);border:1px solid var(--line);border-radius:var(--r-lg);box-shadow:var(--sh-1);padding:16px 18px;margin:0 0 16px}
+.card-h{display:flex;align-items:center;gap:10px;margin:0 0 12px}
+.card-h h3,.dcard h3{margin:0;font-size:14.5px;font-weight:650;color:var(--ink);letter-spacing:-.005em}
+.card-h .sub{color:var(--muted);font-size:12.5px}
+.datagrid{display:grid;grid-template-columns:minmax(260px,380px) 1fr;gap:18px;align-items:start}
+.datagrid>*{min-width:0}
+#status,#shareMsg{overflow-wrap:anywhere}
+.sec>table.rpt{display:block;max-width:100%;overflow-x:auto}
+
+/* upload zone */
+#drop{border:1.5px dashed var(--line-2);border-radius:var(--r-lg);padding:18px;text-align:center;cursor:pointer;background:#FBFCFE;transition:border-color .15s,background .15s;display:flex;flex-direction:column;align-items:center;gap:6px}
+#drop:hover{border-color:var(--blue);background:var(--blue-50)}
+#drop.over{border-color:var(--blue);background:var(--blue-50)}
+body.loaded #drop{flex-direction:row;justify-content:flex-start;text-align:left;padding:10px 14px;gap:12px}
+body.loaded #drop .upic{width:34px;height:34px}
+body.loaded #drop .note{display:none}
+body.loaded #drop b::after{content:" – click to replace";font-weight:400;color:var(--muted)}
+#drop .upic{width:40px;height:40px;border-radius:10px;background:var(--blue-50);color:var(--blue);display:grid;place-items:center}
+#drop b{color:var(--ink);font-weight:600;font-size:13.5px}
+#drop .note{margin:0}
+#status{font-size:13px;color:var(--muted);line-height:1.55;padding:10px 12px;border-radius:var(--r);background:#F8FAFC;border:1px solid var(--line)}
+#status.ok{color:var(--ink);background:#F0FDF4;border-color:#BBF7D0}
+#status.ok::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--ok);margin:0 8px 1px 0}
+#status.err{color:var(--danger);background:#FEF2F2;border-color:#FECACA}
+#status b{font-weight:600}
+#shareBar{margin:8px 0 0!important}
+#shareMsg{font-size:12.5px}
+#keyLink{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:var(--r);border:1px solid transparent}
+#keyLink:hover{background:#F1F5F9;border-color:var(--line)}
+
+/* KPI cards */
+#kpis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px;margin:0 0 16px}
+@media (max-width:1280px){ #kpis{grid-template-columns:repeat(3,minmax(0,1fr))} }
+.kpi{background:#fff;border:1px solid var(--line);border-radius:var(--r-lg);padding:13px 15px;box-shadow:var(--sh-1);transition:box-shadow .15s,border-color .15s;min-height:98px}
+.kpi{min-width:0} .kpi .kh{align-items:flex-start;line-height:1.3} .kpi .kh span:last-child{min-width:0;padding-top:6px}
+.kpi:hover{box-shadow:var(--sh-2);border-color:var(--line-2)}
+.kpi .kh{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:12.5px;font-weight:500}
+.kpi .ki{width:28px;height:28px;border-radius:8px;display:grid;place-items:center;background:var(--blue-50);color:var(--blue)}
+.kpi .ki.g{background:#F0FDF4;color:var(--ok)} .kpi .ki.a{background:#FFFBEB;color:var(--warn)} .kpi .ki.r{background:#FEF2F2;color:var(--danger)} .kpi .ki.s{background:#F0F9FF;color:var(--info)}
+.kpi .kv{font-size:24px;font-weight:700;letter-spacing:-.02em;margin-top:8px;font-variant-numeric:tabular-nums}
+.kpi .kd{font-size:12px;color:var(--faint);margin-top:2px}
+.kpi .bar{height:5px;border-radius:3px;background:#F1F5F9;margin-top:8px;overflow:hidden}
+.kpi .bar i{display:block;height:100%;background:var(--ok);border-radius:3px}
+
+/* parameters */
+details.params{padding:0}
+details.params>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:10px;padding:14px 18px;font-weight:600;font-size:14px}
+details.params>summary::-webkit-details-marker{display:none}
+details.params>summary .sub{font-weight:400;color:var(--muted);font-size:12.5px}
+details.params>summary .chev{margin-left:auto;color:var(--muted);transition:transform .15s}
+details.params[open]>summary .chev{transform:rotate(180deg)}
+details.params .pbody{padding:2px 18px 16px;border-top:1px solid var(--line)}
+details.params .row{padding-top:14px}
+
+/* ---------- Forms ---------- */
 .row{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-end}
-.fld label{display:block;font-size:12px;color:var(--muted);margin-bottom:3px}
-.fld input{padding:6px 8px;border:1px solid var(--line);border-radius:4px;font:inherit}
-button{font:inherit;padding:7px 14px;border-radius:4px;border:1px solid var(--hdr2);background:var(--hdr2);color:#fff;cursor:pointer}
-button.ghost{background:#fff;color:var(--hdr2)}
-button:disabled{opacity:.5;cursor:default}
-#status{font-size:13px;color:var(--muted);margin-top:8px}
-#status.ok{color:#2e7d32}#status.err{color:#c62828}
-.tabs{display:flex;gap:4px;flex-wrap:wrap;border-bottom:2px solid var(--hdr);margin-bottom:0}
-.tab{padding:8px 14px;background:#dfe7ef;border:1px solid var(--line);border-bottom:none;border-radius:5px 5px 0 0;cursor:pointer;font-weight:600;color:var(--hdr)}
-.tab.on{background:var(--hdr);color:#fff;border-color:var(--hdr)}
-.subtabs{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0}
-.st{padding:5px 12px;border:1px solid var(--hdr2);border-radius:14px;cursor:pointer;color:var(--hdr2);background:#fff;font-size:13px}
-.st.on{background:var(--hdr2);color:#fff}
-.panel{display:none}.panel.on{display:block}
+.fld label{display:block;font-size:12px;font-weight:500;color:var(--muted);margin-bottom:5px}
+.fld input,.fld select,select,.search,input.search{height:var(--ctl-h);padding:0 10px;border:1px solid var(--line);border-radius:var(--r);font:inherit;font-size:13.5px;color:var(--ink);background:#fff;transition:border-color .12s,box-shadow .12s;outline:none}
+.fld input:focus,select:focus,.search:focus,textarea:focus,input:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(37,99,235,.15)}
+.search{min-width:260px;padding-left:32px;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='15' height='15' viewBox='0 0 24 24' fill='none' stroke='%2394A3B8' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m21 21-4.3-4.3'/%3E%3C/svg%3E") no-repeat 10px center}
+select{padding-right:28px}
+textarea{font:inherit;border:1px solid var(--line);border-radius:var(--r);outline:none}
+
+/* ---------- Buttons ---------- */
+button{font:inherit;font-size:13.5px;font-weight:550;height:var(--ctl-h);padding:0 14px;border-radius:var(--r);border:1px solid var(--blue);background:var(--blue);color:#fff;cursor:pointer;display:inline-flex;align-items:center;gap:7px;white-space:nowrap;transition:background .12s,border-color .12s,box-shadow .12s,color .12s;box-shadow:var(--sh-1)}
+button:hover{background:var(--blue-700);border-color:var(--blue-700)}
+button:focus-visible{outline:none;box-shadow:0 0 0 3px rgba(37,99,235,.25)}
+button.ghost{background:#fff;color:#1E293B;border-color:var(--line)}
+button.ghost:hover{background:#F8FAFC;border-color:var(--line-2)}
+button:disabled{opacity:.5;cursor:not-allowed}
+button.iconbtn{width:var(--ctl-h);padding:0;justify-content:center;background:#fff;color:var(--muted);border-color:transparent;box-shadow:none}
+button.iconbtn:hover{background:#F1F5F9;color:var(--ink);border-color:var(--line)}
+button svg.i{width:16px;height:16px}
+
+/* ---------- Tabs inside a page (sub-reports) ---------- */
+.subtabs{display:flex;gap:2px;flex-wrap:wrap;border-bottom:1px solid var(--line);margin:0 0 14px}
+.st{padding:9px 12px;margin-bottom:-1px;border-bottom:2px solid transparent;cursor:pointer;color:var(--muted);font-size:13.5px;font-weight:500;transition:color .12s,border-color .12s;user-select:none}
+.st:hover{color:var(--ink)}
+.st.on{color:var(--blue-700);border-bottom-color:var(--blue);font-weight:600}
+.panel{display:none}.panel.on{display:block;animation:fadein .16s ease}
 .sec{display:none}.sec.on{display:block}
 .toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0}
-.wrap{overflow:auto;max-width:100%}
-table.rpt{border-collapse:collapse;font-size:13px;margin-bottom:10px;background:#fff}
-table.rpt th,table.rpt td{border:1px solid #8ea9c1;padding:4px 8px;white-space:nowrap}
-table.rpt thead th{background:var(--sub);color:var(--ink);font-weight:700;text-align:center}
-table.rpt th.title{background:var(--hdr);color:#fff;font-size:15px;padding:7px}
-table.rpt td.n{text-align:right;min-width:44px}
+.panel>.toolbar,.sec>.toolbar:first-child{margin-top:0}
+@keyframes fadein{from{opacity:0;transform:translateY(2px)}to{opacity:1;transform:none}}
+
+/* report body sits on a white card */
+.panel{background:#fff;border:1px solid var(--line);border-radius:var(--r-lg);box-shadow:var(--sh-1);padding:4px 18px 18px}
+.panel>.subtabs{margin:0 -18px 14px;padding:0 12px}
+#pDaily{background:transparent;border:0;box-shadow:none;padding:0}
+
+/* ---------- Data tables ---------- */
+.wrap{overflow:auto;max-width:100%;max-height:calc(100vh - 210px);border:1px solid var(--line);border-radius:var(--r);margin-bottom:12px;background:#fff}
+.wrap>table.rpt{margin:0}
+table.rpt{border-collapse:separate;border-spacing:0;font-size:13px;margin-bottom:12px;background:#fff;font-variant-numeric:tabular-nums}
+table.rpt th,table.rpt td{border-right:1px solid var(--line);border-bottom:1px solid var(--line);padding:6px 10px;white-space:nowrap;height:34px}
+table.rpt tr>*:last-child{border-right:0}
+table.rpt tbody tr:last-child td{border-bottom:0}
+table.rpt thead{position:sticky;top:0;z-index:2}
+table.rpt thead th{background:#F1F5F9;color:#334155;font-weight:600;font-size:12.5px;text-align:center;border-bottom-color:var(--line-2)}
+table.rpt th.title{background:var(--navy);color:#fff;font-size:14px;font-weight:600;padding:9px 12px;letter-spacing:-.005em}
+table.rpt tbody tr:hover td{background-image:linear-gradient(rgba(37,99,235,.045),rgba(37,99,235,.045))}
+table.rpt td.n{text-align:right;min-width:48px}
 table.rpt td.c{text-align:center}
-table.rpt tr.tot td{background:var(--tot);font-weight:700}
-table.rpt tr.gt td{background:var(--gt);font-weight:700}
-table.rpt td.lbl{font-weight:600}
-table.rpt th.wh{white-space:normal;max-width:130px}
+table.rpt tr.tot td{background:#FFFBEB;font-weight:650}
+table.rpt tr.gt td{background:var(--blue-100);font-weight:700;color:var(--navy);border-top:1px solid #93C5FD}
+table.rpt td.lbl{font-weight:600;color:#1E293B}
+table.rpt th.wh{white-space:normal;max-width:140px;line-height:1.3}
+/* BOM day-band colours – same as the original Excel sheet */
 table.rpt td.dg,table.rpt th.dg{background:#E2EFDA}
 table.rpt td.dy,table.rpt th.dy{background:#FFF2CC}
 table.rpt td.do,table.rpt th.do{background:#F8CBAD}
 table.rpt td.b{font-weight:700}
 table.rpt tr.dt td{background:#DDEBF7;font-weight:700}
 table.rpt tr.cr td{font-weight:700}
-table.rpt td.k{cursor:pointer;color:#0b5394}
-table.rpt td.mob{cursor:pointer} table.rpt td.mob:hover{background:#fff8e1}
-table.rpt td.k:hover{background:#e3f0fc;text-decoration:underline}
-table.flt{border-collapse:collapse;font-size:13px;margin-bottom:8px}
-table.flt td{border:1px solid #8ea9c1;padding:3px 8px}
-table.flt td:first-child{font-weight:700;background:#f2f2f2}
-.note{font-size:12px;color:var(--muted);margin:4px 0 10px;line-height:1.5}
-.warn{font-size:13px;color:#8a4b00;background:#fff4e0;border:1px solid #f0c27a;padding:6px 10px;border-radius:4px;margin:6px 0}
+table.rpt td.k{cursor:pointer;color:var(--blue-700)}
+table.rpt td.k:hover{background:var(--blue-50);text-decoration:underline}
+table.rpt td.mob{cursor:pointer;color:#334155} table.rpt td.mob:hover{background:#FFFBEB}
+td.pos{color:var(--ok);font-weight:700} td.neg{color:var(--danger);font-weight:700}
+table.flt{border-collapse:separate;border-spacing:0;font-size:12.5px;margin:0 0 10px;border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+table.flt td{padding:5px 10px;border-bottom:1px solid var(--line)}
+table.flt tr:last-child td{border-bottom:0}
+table.flt td:first-child{font-weight:600;background:#F8FAFC;color:var(--muted);border-right:1px solid var(--line)}
+
+/* ---------- Misc ---------- */
+.note{font-size:12.5px;color:var(--muted);margin:6px 0 10px;line-height:1.55}
+.warn{font-size:13px;color:#92400E;background:#FFFBEB;border:1px solid #FDE68A;padding:8px 12px;border-radius:var(--r);margin:8px 0}
 .hide{display:none!important}
-#modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:flex-start;justify-content:center;padding:30px 12px;z-index:9}
-#modal.on{display:flex}
-#modal .box{background:#fff;border-radius:6px;max-width:1300px;width:100%;max-height:90vh;display:flex;flex-direction:column}
-#modal .mh{display:flex;justify-content:space-between;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line);gap:8px;flex-wrap:wrap}
-#modal .mb{overflow:auto;padding:10px 14px}
-.search{padding:6px 8px;border:1px solid var(--line);border-radius:4px;min-width:260px;font:inherit}
 body:not(.loaded) .needcsv{display:none!important}
 body.loaded .nocsv{display:none}
-.nocsv{padding:30px;text-align:center;color:var(--muted);background:#fff;border:1px solid var(--line);border-top:none}
-.dcard{background:#fff;border:1px solid var(--line);border-radius:6px;padding:14px 16px;margin:12px 0}
-.dcard h3{margin:0 0 10px;font-size:15px;color:var(--hdr)}
-.dgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px}
+.nocsv{padding:56px 20px;text-align:center;color:var(--muted);font-size:13.5px}
+.nocsv::before{content:"";display:block;width:44px;height:44px;margin:0 auto 12px;border-radius:12px;background:#F1F5F9 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='22' viewBox='0 0 24 24' fill='none' stroke='%2394A3B8' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14 3v4a1 1 0 0 0 1 1h4'/%3E%3Cpath d='M17 21H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7l5 5v11a2 2 0 0 1-2 2z'/%3E%3Cpath d='M12 11v6M9 14l3-3 3 3'/%3E%3C/svg%3E") no-repeat center}
+.dgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:14px}
 .dgrid .fld input{width:100%}
-.sugg{font-size:12px;color:var(--muted);margin-top:3px}
-textarea.msg{width:100%;min-height:120px;font:14px Consolas,monospace;padding:8px;border:1px solid var(--line);border-radius:4px}
-pre.gas{background:#f6f8fa;border:1px solid var(--line);padding:10px;max-height:300px;overflow:auto;font-size:12px}
-td.pos{color:#2e7d32;font-weight:700} td.neg{color:#c00000;font-weight:700}
-#drConn.ok{color:#2e7d32} #drConn.err{color:#c62828}
+.sugg{font-size:12px;color:var(--faint);margin-top:4px}
+textarea.msg{width:100%;min-height:130px;font:13.5px ui-monospace,Consolas,monospace;padding:10px 12px;background:#F8FAFC}
+pre.gas{background:#F8FAFC;border:1px solid var(--line);border-radius:var(--r);padding:12px;max-height:300px;overflow:auto;font-size:12px}
+details summary{cursor:pointer}
+#drConn.ok{color:var(--ok)} #drConn.err{color:var(--danger)}
+
+/* modal */
+#modal{position:fixed;inset:0;background:rgba(15,23,42,.45);display:none;align-items:flex-start;justify-content:center;padding:40px 16px;z-index:50}
+#modal.on{display:flex;animation:fadein .14s ease}
+#modal .box{background:#fff;border-radius:var(--r-lg);max-width:1300px;width:100%;max-height:88vh;display:flex;flex-direction:column;box-shadow:var(--sh-3);border:1px solid var(--line)}
+#modal .mh{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;border-bottom:1px solid var(--line);gap:8px;flex-wrap:wrap}
+#modal .mh b{font-weight:600}
+#modal .mh span{display:flex;gap:8px}
+#modal .mb{overflow:auto;padding:12px 16px}
+#modal .mb table.rpt thead{top:-12px}
+
+/* ---------- Responsive ---------- */
+@media (max-width:1100px){ .datagrid{grid-template-columns:1fr} }
+@media (max-width:900px){
+  #sidebar{transform:translateX(-100%);width:var(--sb-w)!important;box-shadow:var(--sh-3)}
+  body.nav-open #sidebar{transform:none}
+  body.nav-open #scrim{display:block;position:fixed;inset:0;background:rgba(15,23,42,.35);z-index:25}
+  #shell,body.sb-col #shell{margin-left:0}
+  body.sb-col .brand .txt,body.sb-col #sidebar .tab span,body.sb-col .navgrp,body.sb-col .sbfoot .by{display:revert}
+  #sbToggle{display:none}
+  #mnav{display:inline-flex}
+  header.topbar{padding:0 14px}
+  main{padding:16px 14px 32px}
+  .panel{padding:4px 12px 14px}
+  .panel>.subtabs{margin:0 -12px 12px;padding:0 6px;flex-wrap:nowrap;overflow-x:auto}
+  .st{white-space:nowrap}
+  .search{min-width:0;width:100%}
+  #repChip{display:none}
+  .wrap{max-height:70vh}
+}
+@media (max-width:520px){ .fld,.fld input{width:100%} #kpis{grid-template-columns:repeat(2,minmax(0,1fr))} .kpi .kv{font-size:21px} }
+
+/* ---------- Print ---------- */
 @media print{
+  #sidebar,#scrim,header.topbar,.card.ctl,#kpis,.subtabs,.toolbar,.note,.warn,.noprint,#modal,.pagehead{display:none!important}
   #pDaily .dcard.noprint{display:none!important}
-  header,.card.ctl,.tabs,.subtabs,.toolbar,.note,.warn,.noprint,#modal{display:none!important}
-  body{background:#fff} main{padding:0}
+  #shell{margin:0!important} body{background:#fff} main{padding:0;max-width:none}
+  .panel{border:0;box-shadow:none;padding:0}
   .sec:not(.on),.panel:not(.on){display:none!important}
-  .wrap{overflow:visible}
+  .wrap{overflow:visible;max-height:none;border:0}
+  table.rpt thead{position:static}
+  table.rpt th,table.rpt td{border:1px solid #94A3B8}
   table.rpt td.k{color:inherit}
 }
 </style>
 </head>
 <body>
-<header>
-  <h1>PM Surya Ghar – Solar Pendency &amp; MIS Report Generator</h1>
-  <span class="by">Baroda O&amp;M Circle · by A H Mandanka</span>
+<aside id="sidebar">
+  <div class="brand"><div class="logo"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></div><div class="txt"><div class="bname">PM Surya Ghar</div><div class="bsub">Baroda O&amp;M Circle · Reports</div></div></div>
+  <nav>
+    <div class="navgrp">Reports</div>
+    <div class="tab on" data-p="pBOM" title="BOM Solar Pendency"><svg class="i" viewBox="0 0 24 24"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M12 11h4M12 16h4M8 11h.01M8 16h.01"/></svg><span>BOM Solar Pendency</span></div>
+    <div class="tab" data-p="pMIS" title="MIS Summary"><svg class="i" viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="M18 17V9M13 17V5M8 17v-3"/></svg><span>MIS Summary</span></div>
+    <div class="tab" data-p="pVend" title="Vendor"><svg class="i" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg><span>Vendor</span></div>
+    <div class="tab" data-p="pStat" title="Status Report"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg><span>Status Report</span></div>
+    <div class="tab" data-p="pRegT" title="Registration"><svg class="i" viewBox="0 0 24 24"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><path d="M14 2v6h6M12 18v-6M9 15h6"/></svg><span>Registration</span></div>
+    <div class="navgrp">Tracking</div>
+    <div class="tab" data-p="pDaily" title="Daily Reporting"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M9 16l2 2 4-4"/></svg><span>Daily Reporting</span></div>
+  </nav>
+  <div class="sbfoot"><span class="by">by A H Mandanka</span><button class="iconbtn" id="sbToggle" title="Collapse / expand sidebar"><svg class="i" viewBox="0 0 24 24"><path d="m11 17-5-5 5-5M18 17l-5-5 5-5"/></svg></button></div>
+</aside>
+<div id="scrim"></div>
+<div id="shell">
+<header class="topbar">
+  <button class="iconbtn" id="mnav" title="Menu"><svg class="i" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+  <div><div class="crumb" id="pgCrumb">Reports</div><div id="pgTitle">BOM Solar Pendency</div></div>
+  <div class="tb-right"><span class="chip" id="repChip"><span class="dot"></span><span id="repChipTxt">No data loaded</span></span></div>
 </header>
 <main>
+  <div class="pagehead"><div><h2 id="pgH">BOM Solar Pendency</h2><p id="pgSub"></p></div></div>
+
   <div class="card ctl">
-    <div id="drop">
-      <b>Click or drop the "applications_status_master_report_*.csv" here</b><br>
-      <span class="note">File is processed only inside this browser — nothing is uploaded anywhere.</span>
-      <input type="file" id="file" accept=".csv,text/csv" class="hide">
-    </div>
-    <div id="status">No file loaded.</div>
+    <div class="card-h"><h3>Data source</h3><span class="sub">Applications status master report (portal CSV)</span></div>
+    <div class="datagrid">
+      <div id="drop">
+        <div class="upic"><svg class="i" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5M12 3v12"/></svg></div>
+        <b>Upload applications_status_master_report_*.csv</b>
+        <span class="note">Drag &amp; drop the file here, or click to browse</span>
+        <input type="file" id="file" accept=".csv,text/csv" class="hide">
+      </div>
+      <div>
+        <div id="status">No file loaded.</div>
     <div class="toolbar" id="shareBar" style="margin-top:6px">
       <span id="shareMsg" class="note" style="margin:0;flex:1"></span>
-      <a href="#" id="keyLink" onclick="askKey();return false" title="Office key (needed only to upload data or edit vendor numbers)" style="text-decoration:none;font-size:15px;opacity:.55">🔑</a>
+      <a href="#" id="keyLink" onclick="askKey();return false" title="Office key (needed only to upload data or edit vendor numbers)" style="text-decoration:none;color:var(--muted);opacity:.55"><svg class="i sm" viewBox="0 0 24 24"><circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6M15.5 7.5l3 3L22 7l-3-3"/></svg></a>
     </div>
     <div class="toolbar needcsv" id="pdfBar">
-      <button onclick="pdfDownload()">📄 All reports – one PDF</button>
+      <button onclick="pdfDownload()"><svg class="i" viewBox="0 0 24 24"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><path d="M14 2v6h6M16 13H8M16 17H8M10 9H8"/></svg>All reports – one PDF</button>
       <span class="note" id="pdfMsg"></span>
+    </div>
+  
+      </div>
     </div>
   </div>
 
-  <div class="card ctl">
-    <div class="row">
+  <div id="kpis" class="needcsv"></div>
+
+  <details class="card ctl params">
+    <summary><svg class="i" viewBox="0 0 24 24"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg> Report parameters <span class="sub">dates, cut-offs and capacity limit</span><svg class="i chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></summary>
+    <div class="pbody">
+      <div class="row">
       <div class="fld"><label>Report date (for "Pending from Nos of Days")</label><input type="date" id="dReport"></div>
       <div class="fld"><label>Vendor-selection report: application submitted on/before</label><input type="date" id="dAppUpto"></div>
       <div class="fld"><label>Vendor selected from</label><input type="date" id="dVsFrom"></div>
@@ -129,18 +322,11 @@ td.pos{color:#2e7d32;font-weight:700} td.neg{color:#c00000;font-weight:700}
       <div class="fld"><label>PV capacity up to (kW)</label><input type="number" id="capMax" step="0.01" value="2.18" style="width:90px"></div>
       <button id="btnRun" disabled>Regenerate</button>
     </div>
-    <div class="note">Dates are filled automatically from the CSV file name (e.g. …_12112026_18_44.csv → 12-11-2026). Change them and press Regenerate if needed.</div>
-  </div>
+      <div class="note">Dates are filled automatically from the CSV file name (e.g. …_12112026_18_44.csv → 12-11-2026). Change them and press Regenerate if needed.</div>
+    </div>
+  </details>
 
   <div id="out">
-    <div class="tabs">
-      <div class="tab on" data-p="pBOM">BOM Solar Pendency</div>
-      <div class="tab" data-p="pMIS">MIS Summary</div>
-      <div class="tab" data-p="pVend">Vendor</div>
-      <div class="tab" data-p="pStat">Status Report</div>
-      <div class="tab" data-p="pRegT">Registration</div>
-      <div class="tab" data-p="pDaily">Daily Reporting</div>
-    </div>
 
     <!-- ===== BOM ===== -->
     <div class="panel on" id="pBOM">
@@ -149,8 +335,8 @@ td.pos{color:#2e7d32;font-weight:700} td.neg{color:#c00000;font-weight:700}
         <div class="st" data-s="sInsp">Inspection Pending</div>
       </div>
       <div class="toolbar">
-        <button onclick="exportBOM()">⬇ Download BOM Solar Pendency (.xlsx)</button>
-        <button class="ghost" onclick="window.print()">🖨 Print current sheet</button>
+        <button onclick="exportBOM()"><svg class="i" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5M12 15V3"/></svg>Download BOM Solar Pendency (.xlsx)</button>
+        <button class="ghost" onclick="window.print()"><svg class="i" viewBox="0 0 24 24"><path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>Print current sheet</button>
       </div>
       <div class="sec on" id="sSummary"></div>
       <div class="sec" id="sInsp"></div>
@@ -164,8 +350,8 @@ td.pos{color:#2e7d32;font-weight:700} td.neg{color:#c00000;font-weight:700}
       </div>
       <div class="sec on" id="sRegW">
         <div class="toolbar">
-          <button onclick="exportRegT()">⬇ Download Registration (.xlsx)</button>
-          <button class="ghost" onclick="window.print()">🖨 Print</button>
+          <button onclick="exportRegT()"><svg class="i" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5M12 15V3"/></svg>Download Registration (.xlsx)</button>
+          <button class="ghost" onclick="window.print()"><svg class="i" viewBox="0 0 24 24"><path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>Print</button>
           <span class="note">Dates and PV capacity limit for this sheet are in the boxes at the top ("Registered from / to", "PV capacity up to").</span>
         </div>
         <div id="sReg"></div>
@@ -177,8 +363,8 @@ td.pos{color:#2e7d32;font-weight:700} td.neg{color:#c00000;font-weight:700}
           <button class="ghost" onclick="naQuick(1)">Yesterday</button>
           <button class="ghost" onclick="naQuick(0)">Report date</button>
           <button class="ghost" onclick="naQuick(2)">This month</button>
-          <button onclick="exportNewApp()">⬇ Download (.xlsx)</button>
-          <button class="ghost" onclick="window.print()">🖨 Print</button>
+          <button onclick="exportNewApp()"><svg class="i" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5M12 15V3"/></svg>Download (.xlsx)</button>
+          <button class="ghost" onclick="window.print()"><svg class="i" viewBox="0 0 24 24"><path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>Print</button>
         </div>
         <div id="sNew"></div>
       </div>
@@ -196,7 +382,7 @@ td.pos{color:#2e7d32;font-weight:700} td.neg{color:#c00000;font-weight:700}
         <div class="fld" style="margin-top:10px"><label>Remarks (optional, not in message)</label><input id="drRem" style="width:100%"></div>
         <div class="fld" style="margin-top:10px"><label>Message</label><textarea class="msg" id="drMsgBox" readonly></textarea></div>
         <div class="toolbar">
-          <button onclick="drSaveReported(true)">💾 Save &amp; copy message</button>
+          <button onclick="drSaveReported(true)"><svg class="i" viewBox="0 0 24 24"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M17 21v-8H7v8M7 3v5h8"/></svg>Save &amp; copy message</button>
           <button class="ghost" onclick="drWhatsApp()">Share on WhatsApp</button>
           <span id="drSaveMsg" class="note"></span>
         </div>
@@ -208,9 +394,9 @@ td.pos{color:#2e7d32;font-weight:700} td.neg{color:#c00000;font-weight:700}
           <div class="fld"><label>From</label><input type="date" id="drFrom" onchange="drTable()"></div>
           <div class="fld"><label>To</label><input type="date" id="drTo" onchange="drTable()"></div>
           <div class="fld"><label>Actuals counted up to</label><input type="date" id="drUpto" onchange="drSetUpto()"></div>
-          <button class="ghost" onclick="drRefresh()">⟳ Refresh from sheet</button>
-          <button class="ghost" onclick="drExport()">⬇ Excel</button>
-          <button class="ghost" onclick="window.print()">🖨 Print</button>
+          <button class="ghost" onclick="drRefresh()"><svg class="i" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.64-6.36L21 8"/><path d="M21 3v5h-5"/></svg>Refresh from sheet</button>
+          <button class="ghost" onclick="drExport()"><svg class="i" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5M12 15V3"/></svg>Excel</button>
+          <button class="ghost" onclick="window.print()"><svg class="i" viewBox="0 0 24 24"><path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>Print</button>
         </div>
         <div id="drCmp"></div>
       </div>
@@ -223,10 +409,10 @@ td.pos{color:#2e7d32;font-weight:700} td.neg{color:#c00000;font-weight:700}
         </div>
         <div id="drConn" class="note"></div>
         <div class="toolbar">
-          <button class="ghost" onclick="drBackup()">⬇ Backup (JSON)</button>
-          <button class="ghost" onclick="$('drRestoreF').click()">⬆ Restore backup</button>
+          <button class="ghost" onclick="drBackup()"><svg class="i" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5M12 15V3"/></svg>Backup (JSON)</button>
+          <button class="ghost" onclick="$('drRestoreF').click()"><svg class="i" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5M12 3v12"/></svg>Restore backup</button>
           <input type="file" id="drRestoreF" accept=".json" class="hide" onchange="drRestore(this)">
-          <button class="ghost" onclick="drPushAll()">⬆ Upload all local records to sheet</button>
+          <button class="ghost" onclick="drPushAll()"><svg class="i" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5M12 3v12"/></svg>Upload all local records to sheet</button>
         </div>
         <details><summary style="cursor:pointer;color:var(--hdr2)">How to set up the Google Sheet (one time, ~5 minutes)</summary>
           <ol style="line-height:1.7">
@@ -244,8 +430,8 @@ td.pos{color:#2e7d32;font-weight:700} td.neg{color:#c00000;font-weight:700}
 
     <div class="panel" id="pStat">
       <div class="toolbar" style="margin-top:12px">
-        <button onclick="exportStatus()">⬇ Download Status Report (.xlsx)</button>
-        <button class="ghost" onclick="window.print()">🖨 Print</button>
+        <button onclick="exportStatus()"><svg class="i" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5M12 15V3"/></svg>Download Status Report (.xlsx)</button>
+        <button class="ghost" onclick="window.print()"><svg class="i" viewBox="0 0 24 24"><path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>Print</button>
       </div>
       <div class="sec on" id="sStat"></div>
     </div>
@@ -257,8 +443,8 @@ td.pos{color:#2e7d32;font-weight:700} td.neg{color:#c00000;font-weight:700}
         <div class="st" data-s="sAge">Vendor Ageing</div>
       </div>
       <div class="toolbar">
-        <button onclick="exportVend()">⬇ Download Vendor Reports (.xlsx)</button>
-        <button class="ghost" onclick="window.print()">🖨 Print current sheet</button>
+        <button onclick="exportVend()"><svg class="i" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5M12 15V3"/></svg>Download Vendor Reports (.xlsx)</button>
+        <button class="ghost" onclick="window.print()"><svg class="i" viewBox="0 0 24 24"><path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>Print current sheet</button>
       </div>
       <div class="sec on" id="sVendor"></div>
       <div class="sec" id="sLoan"></div>
@@ -275,8 +461,8 @@ td.pos{color:#2e7d32;font-weight:700} td.neg{color:#c00000;font-weight:700}
         <div class="st" data-s="sInspAp">Inspection Approved</div>
       </div>
       <div class="toolbar">
-        <button onclick="exportMIS()">⬇ Download MIS Summary (.xlsx)</button>
-        <button class="ghost" onclick="window.print()">🖨 Print current sheet</button>
+        <button onclick="exportMIS()"><svg class="i" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5M12 15V3"/></svg>Download MIS Summary (.xlsx)</button>
+        <button class="ghost" onclick="window.print()"><svg class="i" viewBox="0 0 24 24"><path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>Print current sheet</button>
       </div>
       <div class="sec on" id="sRWA"></div>
       <div class="sec" id="sReturn"></div>
@@ -287,11 +473,12 @@ td.pos{color:#2e7d32;font-weight:700} td.neg{color:#c00000;font-weight:700}
     </div>
   </div>
 </main>
+</div><!-- /shell -->
 
 <input type="file" id="vendF" accept=".xlsx,.xls,.csv" class="hide" onchange="uploadVendorList(this)">
 <div id="modal"><div class="box">
   <div class="mh"><b id="mTitle"></b>
-    <span><button class="ghost" onclick="exportModal()">⬇ Excel</button> <button onclick="closeModal()">Close</button></span>
+    <span><button class="ghost" onclick="exportModal()"><svg class="i" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5M12 15V3"/></svg>Excel</button> <button onclick="closeModal()">Close</button></span>
   </div>
   <div class="mb" id="mBody"></div>
 </div></div>
@@ -468,7 +655,7 @@ function pivotDivSub(recs, colFn, opts={}){
 function runAll(){
   REG=[];
   buildBOM(); buildRWA(); buildReturn(); buildInst(); buildInstSt(); buildVendor(); buildVsel(); buildInspAp(); buildReg(); buildAge(); buildLoan(); buildStatus(); naInit();
-  document.body.classList.add('loaded'); drAfterCsv();
+  document.body.classList.add('loaded'); if(typeof buildKpis==='function') buildKpis(); drAfterCsv();
 }
 
 /* ---- BOM: Inspection pending ---- */
@@ -1225,7 +1412,7 @@ function pdfTableOpts(t,startY,leftM,avail){
     tableWidth:wide?avail:'wrap', columnStyles:wide?(pdfColWidths(t,avail)||{}):{},
     didParseCell:d=>{ const el=d.cell.raw; const inp=el&&el.querySelector&&el.querySelector('input');
       d.cell.text=(inp?[inp.value]:d.cell.text).map(pdfClean);
-      d.cell.styles.cellPadding={top:2.6,bottom:2.6,left:2.5,right:2.5}; d.cell.styles.halign='center'; d.cell.styles.valign='middle'; d.cell.styles.fontSize=t.classList.contains('flt')?8.5:8;
+      d.cell.styles.cellPadding={top:2.6,bottom:2.6,left:2.5,right:2.5}; d.cell.styles.halign='center'; d.cell.styles.valign='middle'; d.cell.styles.lineWidth=0.5; d.cell.styles.lineColor=[142,169,193]; d.cell.styles.fontSize=t.classList.contains('flt')?8.5:8;
       if(el&&el.classList&&el.classList.contains('k')) d.cell.styles.textColor=[0,0,0]; }};
 }
 function pdfBuild(){
@@ -1337,6 +1524,48 @@ function shortErr(m){ m=String(m||''); if(/permission to call DriveApp|auth\/dri
   keyIcon();
   dataRestore(); vendorsFetch();
 })();
+</script>
+<script>
+/* ================= DASHBOARD SHELL (navigation, header, KPI cards) – no report logic here ================= */
+(function(){
+  const PAGES={pBOM:['Reports','BOM Solar Pendency','Inspection-pending applications by sub-division and days pending, with the application list.'],
+    pMIS:['Reports','MIS Summary','Portal MIS pivots: RWA, returns, installation, vendor selection and inspection approvals.'],
+    pVend:['Reports','Vendor','Vendor-wise installation status, loan status and ageing (Installation + Upload Agreement).'],
+    pStat:['Reports','Status Report','Division and sub-division progress against installation targets.'],
+    pRegT:['Reports','Registration','Applications received day by day, and new applications up to 2.18 kW.'],
+    pDaily:['Tracking','Daily Reporting','Daily PMSG report for BOMC: figures reported vs actuals from the CSV.']};
+  const ls=(k,v)=>{ try{ if(v===undefined) return localStorage.getItem(k); localStorage.setItem(k,v); }catch(e){ return null; } };
+  function setPage(id){ const p=PAGES[id]; if(!p) return; $('pgCrumb').textContent=p[0]; $('pgTitle').textContent=p[1]; $('pgH').textContent=p[1]; $('pgSub').textContent=p[2]; document.title=p[1]+' · PMSGY Reports'; ls('pmsgy_page',id); }
+  document.querySelectorAll('#sidebar .tab').forEach(t=>t.addEventListener('click',()=>{ setPage(t.dataset.p); document.body.classList.remove('nav-open'); }));
+  $('sbToggle').addEventListener('click',()=>{ const c=document.body.classList.toggle('sb-col'); ls('pmsgy_sbcol',c?'1':'0'); });
+  $('mnav').addEventListener('click',()=>document.body.classList.toggle('nav-open'));
+  $('scrim').addEventListener('click',()=>document.body.classList.remove('nav-open'));
+  if(ls('pmsgy_sbcol')==='1') document.body.classList.add('sb-col');
+  const last=ls('pmsgy_page'); const t=last&&document.querySelector('#sidebar .tab[data-p="'+last+'"]'); if(t) t.click(); else setPage('pBOM');
+})();
+const KI={users:'<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>',
+  clock:'<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>', tool:'<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>',
+  eye:'<path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/>', sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+  target:'<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>'};
+function buildKpis(){
+  if(!ROWS.length) return;
+  const known=new Set(STATUS_DIVS.map(d=>norm(d[1]))), all=ROWS.filter(r=>known.has(norm(g(r,'Division Name'))));
+  const cnt=st=>all.filter(r=>!st||st.includes(g(r,'Current Stage'))).length;
+  const [reg,pend,inst,insp,comm]=STATUS_COLS.map(c=>cnt(c[2]));
+  const tg=loadTargets(); const T=STATUS_DIVS.reduce((a,[l])=>a+(parseFloat(tg[l])||0),0);
+  const f=n=>Number(n).toLocaleString('en-IN'), pc=(a,b)=>b?(a/b*100).toFixed(1)+'%':'–';
+  const card=(ic,cls,t,v,d,bar)=>`<div class="kpi"><div class="kh"><span class="ki ${cls}"><svg class="i sm" viewBox="0 0 24 24">${KI[ic]}</svg></span><span title="${t}">${t}</span></div><div class="kv">${v}</div>${bar!=null?`<div class="bar"><i style="width:${Math.min(100,bar)}%"></i></div>`:''}<div class="kd">${d}</div></div>`;
+  $('kpis').innerHTML=card('users','','Total registered',f(reg),'All four divisions')
+    +card('clock','a','Pending vendor selection',f(pend),pc(pend,reg)+' of registered')
+    +card('tool','s','Under installation',f(inst),'Installation + Upload Agreement')
+    +card('eye','r','Inspection pending',f(insp),'Current stage Inspection')
+    +card('sun','g','Project commissioned',f(comm),pc(comm,reg)+' of registered')
+    +card('target','g','Target achievement',T?pc(comm,T):'–',T?`${f(comm)} of ${f(T)} target`:'Set targets in Status Report',T?comm/T*100:null);
+  const rd=$('dReport').value; $('repChip').classList.add('live');
+  $('repChipTxt').textContent=(rd?'Report date '+fmtD(iso2dn(rd))+' · ':'')+f(ROWS.length)+' applications';
+}
+if(typeof saveTarget==='function'){ const _st=saveTarget; saveTarget=function(){ const r=_st.apply(this,arguments); buildKpis(); return r; }; }
+if(typeof resetTargets==='function'){ const _rt=resetTargets; resetTargets=function(){ const r=_rt.apply(this,arguments); buildKpis(); return r; }; }
 </script>
 </body>
 </html>
