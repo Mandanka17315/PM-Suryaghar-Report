@@ -160,7 +160,22 @@ button svg.i{width:16px;height:16px}
 /* report body sits on a white card */
 .panel{background:#fff;border:1px solid var(--line);border-radius:var(--r-lg);box-shadow:var(--sh-1);padding:4px 18px 18px}
 .panel>.subtabs{margin:0 -18px 14px;padding:0 12px}
-#pDaily{background:transparent;border:0;box-shadow:none;padding:0}
+#pDaily,#pDash,#pData{background:transparent;border:0;box-shadow:none;padding:0}
+#pDash>.nocsv{background:#fff;border:1px solid var(--line);border-radius:var(--r-lg)}
+.dashtop{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 14px}
+.dashtop #pdfBar{margin-left:auto!important}
+.dashgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.dashgrid .card{margin:0}
+.prow{display:grid;grid-template-columns:110px minmax(0,1fr) 150px;gap:12px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line);font-size:13px}
+.prow:last-child{border-bottom:0}
+.prow .pl{font-weight:600}
+.prow .pv{text-align:right;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+.prow .pv b{color:var(--ink);font-weight:650}
+.pbar{height:8px;border-radius:5px;background:#F1F5F9;overflow:hidden;position:relative}
+.pbar i{position:absolute;inset:0 auto 0 0;border-radius:5px;background:var(--ok)}
+.pbar.blue i{background:var(--blue)}
+@media (max-width:1000px){ .dashgrid{grid-template-columns:1fr} }
+@media (max-width:520px){ .prow{grid-template-columns:80px minmax(0,1fr);} .prow .pv{grid-column:1/-1;text-align:left} }
 
 /* ---------- Data tables ---------- */
 .wrap{overflow:auto;max-width:100%;max-height:calc(100vh - 210px);border:1px solid var(--line);border-radius:var(--r);margin-bottom:12px;background:#fff}
@@ -244,7 +259,7 @@ details summary{cursor:pointer}
 
 /* ---------- Print ---------- */
 @media print{
-  #sidebar,#scrim,header.topbar,.card.ctl,#kpis,.subtabs,.toolbar,.note,.warn,.noprint,#modal,.pagehead{display:none!important}
+  #sidebar,#scrim,header.topbar,.card.ctl,#kpis,.subtabs,.toolbar,.note,.warn,.noprint,#modal,.pagehead,#pDash,#pData{display:none!important}
   #pDaily .dcard.noprint{display:none!important}
   #shell{margin:0!important} body{background:#fff} main{padding:0;max-width:none}
   .panel{border:0;box-shadow:none;padding:0}
@@ -260,6 +275,9 @@ details summary{cursor:pointer}
 <aside id="sidebar">
   <div class="brand"><div class="logo"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></div><div class="txt"><div class="bname">PM Surya Ghar</div><div class="bsub">Baroda O&amp;M Circle · Reports</div></div></div>
   <nav>
+    <div class="navgrp">Overview</div>
+    <div class="tab" data-p="pDash" title="Dashboard"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg><span>Dashboard</span></div>
+    <div class="tab" data-p="pData" title="Upload Data"><svg class="i" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5M12 3v12"/></svg><span>Upload Data</span></div>
     <div class="navgrp">Reports</div>
     <div class="tab on" data-p="pBOM" title="BOM Solar Pendency"><svg class="i" viewBox="0 0 24 24"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M12 11h4M12 16h4M8 11h.01M8 16h.01"/></svg><span>BOM Solar Pendency</span></div>
     <div class="tab" data-p="pMIS" title="MIS Summary"><svg class="i" viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="M18 17V9M13 17V5M8 17v-3"/></svg><span>MIS Summary</span></div>
@@ -281,6 +299,25 @@ details summary{cursor:pointer}
 <main>
   <div class="pagehead"><div><h2 id="pgH">BOM Solar Pendency</h2><p id="pgSub"></p></div></div>
 
+  <div id="out">
+    <!-- ===== DASHBOARD ===== -->
+    <div class="panel" id="pDash">
+      <div class="dashtop">
+        <div class="dashinfo"><span class="chip live"><span class="dot"></span><span id="dashData">–</span></span></div>
+        <div class="toolbar" id="pdfBar" style="margin:0">
+      <button onclick="pdfDownload()"><svg class="i" viewBox="0 0 24 24"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><path d="M14 2v6h6M16 13H8M16 17H8M10 9H8"/></svg>All reports – one PDF</button>
+      <span class="note" id="pdfMsg"></span>
+    </div>
+      </div>
+      <div id="kpis"></div>
+      <div class="dashgrid">
+        <div class="card"><div class="card-h"><h3>Division progress</h3><span class="sub">Project commissioned against installation target</span></div><div id="dashDiv"></div></div>
+        <div class="card"><div class="card-h"><h3>Application pipeline</h3><span class="sub">Current stage of all registered applications</span></div><div id="dashPipe"></div></div>
+      </div>
+    </div>
+
+    <!-- ===== UPLOAD DATA ===== -->
+    <div class="panel" id="pData">
   <div class="card ctl">
     <div class="card-h"><h3>Data source</h3><span class="sub">Applications status master report (portal CSV)</span></div>
     <div class="datagrid">
@@ -296,18 +333,12 @@ details summary{cursor:pointer}
       <span id="shareMsg" class="note" style="margin:0;flex:1"></span>
       <a href="#" id="keyLink" onclick="askKey();return false" title="Office key (needed only to upload data or edit vendor numbers)" style="text-decoration:none;color:var(--muted);opacity:.55"><svg class="i sm" viewBox="0 0 24 24"><circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6M15.5 7.5l3 3L22 7l-3-3"/></svg></a>
     </div>
-    <div class="toolbar needcsv" id="pdfBar">
-      <button onclick="pdfDownload()"><svg class="i" viewBox="0 0 24 24"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><path d="M14 2v6h6M16 13H8M16 17H8M10 9H8"/></svg>All reports – one PDF</button>
-      <span class="note" id="pdfMsg"></span>
-    </div>
   
       </div>
     </div>
   </div>
-
-  <div id="kpis" class="needcsv"></div>
-
-  <details class="card ctl params">
+      <div class="toolbar needcsv" style="margin:0 0 16px"><button onclick="goPage('pDash')">Open Dashboard <svg class="i" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></div>
+  <details class="card ctl params" open>
     <summary><svg class="i" viewBox="0 0 24 24"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg> Report parameters <span class="sub">dates, cut-offs and capacity limit</span><svg class="i chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></summary>
     <div class="pbody">
       <div class="row">
@@ -325,8 +356,8 @@ details summary{cursor:pointer}
       <div class="note">Dates are filled automatically from the CSV file name (e.g. …_12112026_18_44.csv → 12-11-2026). Change them and press Regenerate if needed.</div>
     </div>
   </details>
+    </div>
 
-  <div id="out">
 
     <!-- ===== BOM ===== -->
     <div class="panel on" id="pBOM">
@@ -1519,7 +1550,7 @@ function shortErr(m){ m=String(m||''); if(/permission to call DriveApp|auth\/dri
   $('gasCodeView').textContent=$('gasCode').textContent;
   $('drUrl').value=drUrl();
   const t=todayIso(); $('drDate').value=t; $('drTo').value=t; $('drFrom').value=t.slice(0,8)+'01';
-  ['pBOM','pMIS','pVend','pStat','pRegT'].forEach(id=>{ const p=$(id); [...p.children].forEach(c=>c.classList.add('needcsv')); p.insertAdjacentHTML('afterbegin','<div class="nocsv">Load the portal CSV above to generate this report.</div>'); });
+  ['pDash','pBOM','pMIS','pVend','pStat','pRegT'].forEach(id=>{ const p=$(id); [...p.children].forEach(c=>c.classList.add('needcsv')); p.insertAdjacentHTML('afterbegin','<div class="nocsv">No data loaded yet.<br><button class="ghost" style="margin-top:12px" onclick="goPage(\'pData\')">Go to Upload Data</button></div>'); });
   drLoadForm(); drTable(); drFetch().then(()=>{ drLoadForm(); drTable(); });
   keyIcon();
   dataRestore(); vendorsFetch();
@@ -1528,7 +1559,9 @@ function shortErr(m){ m=String(m||''); if(/permission to call DriveApp|auth\/dri
 <script>
 /* ================= DASHBOARD SHELL (navigation, header, KPI cards) – no report logic here ================= */
 (function(){
-  const PAGES={pBOM:['Reports','BOM Solar Pendency','Inspection-pending applications by sub-division and days pending, with the application list.'],
+  const PAGES={pDash:['Overview','Dashboard','Key figures for Baroda O&M Circle from the latest uploaded data.'],
+    pData:['Overview','Upload Data','Upload the portal CSV, check the data status and set the report parameters.'],
+    pBOM:['Reports','BOM Solar Pendency','Inspection-pending applications by sub-division and days pending, with the application list.'],
     pMIS:['Reports','MIS Summary','Portal MIS pivots: RWA, returns, installation, vendor selection and inspection approvals.'],
     pVend:['Reports','Vendor','Vendor-wise installation status, loan status and ageing (Installation + Upload Agreement).'],
     pStat:['Reports','Status Report','Division and sub-division progress against installation targets.'],
@@ -1541,8 +1574,10 @@ function shortErr(m){ m=String(m||''); if(/permission to call DriveApp|auth\/dri
   $('mnav').addEventListener('click',()=>document.body.classList.toggle('nav-open'));
   $('scrim').addEventListener('click',()=>document.body.classList.remove('nav-open'));
   if(ls('pmsgy_sbcol')==='1') document.body.classList.add('sb-col');
-  const last=ls('pmsgy_page'); const t=last&&document.querySelector('#sidebar .tab[data-p="'+last+'"]'); if(t) t.click(); else setPage('pBOM');
+  const last=ls('pmsgy_page'); const t=document.querySelector('#sidebar .tab[data-p="'+(last||'pDash')+'"]')||document.querySelector('#sidebar .tab[data-p="pDash"]'); t.click();
 })();
+function goPage(id){ const t=document.querySelector('#sidebar .tab[data-p="'+id+'"]'); if(t){ t.click(); window.scrollTo(0,0); } }
+if(typeof dataSaveAfterUpload==='function'){ const _ds=dataSaveAfterUpload; dataSaveAfterUpload=function(){ goPage('pDash'); return _ds.apply(this,arguments); }; }
 const KI={users:'<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>',
   clock:'<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>', tool:'<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>',
   eye:'<path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/>', sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
@@ -1561,6 +1596,16 @@ function buildKpis(){
     +card('eye','r','Inspection pending',f(insp),'Current stage Inspection')
     +card('sun','g','Project commissioned',f(comm),pc(comm,reg)+' of registered')
     +card('target','g','Target achievement',T?pc(comm,T):'–',T?`${f(comm)} of ${f(T)} target`:'Set targets in Status Report',T?comm/T*100:null);
+  // division progress
+  $('dashDiv').innerHTML=STATUS_DIVS.map(([lbl,div])=>{ const list=all.filter(r=>norm(g(r,'Division Name'))===norm(div)); const c=list.filter(r=>STATUS_COLS[4][2].includes(g(r,'Current Stage'))).length; const t=parseFloat(tg[lbl])||0;
+      return `<div class="prow"><div class="pl">${esc(lbl)}</div><div class="pbar"><i style="width:${t?Math.min(100,c/t*100):0}%"></i></div><div class="pv"><b>${t?pc(c,t):'–'}</b> · ${f(c)} / ${t?f(t):'no target'}</div></div>`; }).join('')
+    +`<div class="prow"><div class="pl">Circle</div><div class="pbar"><i style="width:${T?Math.min(100,comm/T*100):0}%"></i></div><div class="pv"><b>${T?pc(comm,T):'–'}</b> · ${f(comm)} / ${T?f(T):'no target'}</div></div>`;
+  // pipeline by current stage
+  const order=['Registration','Feasibility','Vendor Selection','Upload Agreement','Installation','Inspection','Subsidy Request','Subsidy Disbursal'];
+  const stc={}; all.forEach(r=>{ const k=g(r,'Current Stage')||'(blank)'; stc[k]=(stc[k]||0)+1; });
+  const keys=Object.keys(stc).sort((a,b)=>{ const ia=order.indexOf(a), ib=order.indexOf(b); return (ia<0?99:ia)-(ib<0?99:ib)||cmp(a,b); });
+  $('dashPipe').innerHTML=keys.map(k=>`<div class="prow"><div class="pl">${esc(k)}</div><div class="pbar blue"><i style="width:${reg?stc[k]/reg*100:0}%"></i></div><div class="pv"><b>${f(stc[k])}</b> · ${pc(stc[k],reg)}</div></div>`).join('');
+  $('dashData').textContent=FILE_NAME+(($('dReport').value)?' · report date '+fmtD(iso2dn($('dReport').value)):'');
   const rd=$('dReport').value; $('repChip').classList.add('live');
   $('repChipTxt').textContent=(rd?'Report date '+fmtD(iso2dn(rd))+' · ':'')+f(ROWS.length)+' applications';
 }
